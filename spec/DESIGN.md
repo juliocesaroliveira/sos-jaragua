@@ -586,7 +586,8 @@ condicional que possa ser esquecido em um novo relatório).
   verificador do CPF, formato de e-mail/telefone.
 - Coordenador/Membro Defesa Civil aprova ou rejeita. Aprovação: `status = 'aprovado'` +
   troca de `user.role` de `usuario` para `voluntario`, **na mesma transação** Postgres +
-  notificação (§12) + auditoria best-effort (§13).
+  notificação (§12) + auditoria best-effort (§13). Rejeição: só de candidatura ainda pendente, com
+  o motivo da equipe enviado na notificação `triagem_concluida`.
 
 ### 10.2. Atividades e Turnos (BR-VOL-04, BR-VOL-05)
 

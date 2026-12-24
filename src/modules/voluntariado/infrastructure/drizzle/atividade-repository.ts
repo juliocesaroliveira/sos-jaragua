@@ -222,14 +222,20 @@ export const atividadeRepository: AtividadeRepository = {
         await db.update(alocacao).set({ status: 'cancelado' }).where(eq(alocacao.id, alocacaoId))
     },
 
-    async destinatariosDaAtividade(atividadeId) {
+    async destinatariosDaAtividade(atividadeId, { terminaDepoisDe } = {}) {
         const linhas = await db
             .select({ userId: alocacao.participanteUserId, nome: NOME_PARTICIPANTE })
             .from(alocacao)
             .innerJoin(turno, eq(alocacao.turnoId, turno.id))
             .innerJoin(user, eq(user.id, alocacao.participanteUserId))
             .leftJoin(voluntarioPerfil, eq(alocacao.voluntarioPerfilId, voluntarioPerfil.id))
-            .where(and(eq(turno.atividadeId, atividadeId), eq(alocacao.status, 'confirmado')))
+            .where(
+                and(
+                    eq(turno.atividadeId, atividadeId),
+                    eq(alocacao.status, 'confirmado'),
+                    terminaDepoisDe ? gt(turno.fim, terminaDepoisDe) : undefined
+                )
+            )
 
         // Um voluntário pode ocupar vários turnos da mesma atividade — avisar
         // uma vez só.
@@ -240,8 +246,17 @@ export const atividadeRepository: AtividadeRepository = {
 
     async destinatarioDaAlocacao(alocacaoId) {
         const [linha] = await db
-            .select({ userId: alocacao.participanteUserId, nome: NOME_PARTICIPANTE })
+            .select({
+                userId: alocacao.participanteUserId,
+                nome: NOME_PARTICIPANTE,
+                atividadeId: atividade.id,
+                atividadeTitulo: atividade.titulo,
+                inicio: turno.inicio,
+                fim: turno.fim
+            })
             .from(alocacao)
+            .innerJoin(turno, eq(turno.id, alocacao.turnoId))
+            .innerJoin(atividade, eq(atividade.id, turno.atividadeId))
             .innerJoin(user, eq(user.id, alocacao.participanteUserId))
             .leftJoin(voluntarioPerfil, eq(alocacao.voluntarioPerfilId, voluntarioPerfil.id))
             .where(eq(alocacao.id, alocacaoId))

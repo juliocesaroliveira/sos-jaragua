@@ -4,7 +4,7 @@ Data: 2026-12-24 · Código analisado: `295b003` · Site: https://sos-jaragua.ve
 
 Este documento lista o que foi encontrado em `295b003`, para você escolher o que corrigir.
 
-**Situação:** B-01, B-02 e a validação do destino em B-07 foram corrigidos na branch `fix/quantidades-404-login`. As descrições abaixo mostram o estado anterior. Os demais itens de B-07 (mensagens do login e "Esqueci minha senha") continuam abertos.
+**Situação:** B-01, B-02 e a validação do destino em B-07 foram corrigidos no PR #20. B-03, B-05, B-08, B-13, B-16, B-18, a parte de B-19 sobre rejeição e a contagem na convocação (F-04) foram corrigidos na branch `fix/avisos-corretos`. As descrições abaixo mostram o estado anterior. Os demais itens de B-07 (mensagens do login e "Esqueci minha senha") continuam abertos.
 
 ## Como ler
 

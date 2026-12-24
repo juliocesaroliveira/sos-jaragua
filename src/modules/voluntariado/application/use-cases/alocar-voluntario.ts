@@ -130,7 +130,11 @@ export class CancelarAlocacaoUseCase implements UseCase<EntradaCancelarAlocacao,
                 entidade: 'Atividade',
                 acao: 'update',
                 tabela: 'alocacao',
-                dadosAnteriores: async () => ({ ...destinatario, status: 'confirmado' }),
+                dadosAnteriores: async () => ({
+                    userId: destinatario.userId,
+                    nome: destinatario.nome,
+                    status: 'confirmado'
+                }),
                 extrair: () => ({ entidadeId: alocacaoId, dadosNovos: { status: 'cancelado' } })
             },
             () => this.atividades.cancelarAlocacao(alocacaoId)
@@ -140,8 +144,8 @@ export class CancelarAlocacaoUseCase implements UseCase<EntradaCancelarAlocacao,
             evento: 'alteracao_atividade',
             destinatarioUserId: destinatario.userId,
             titulo: 'Escala cancelada',
-            mensagem: 'Sua escala em um turno foi cancelada. Confira suas atividades para os detalhes.',
-            contexto: { alocacaoId }
+            mensagem: `Sua escala em "${destinatario.atividadeTitulo}", das ${formatarHora(destinatario.inicio)} às ${formatarHora(destinatario.fim)} de ${formatarData(destinatario.inicio)}, foi cancelada. Você não precisa comparecer a este turno.`,
+            contexto: { atividadeId: destinatario.atividadeId, alocacaoId }
         })
 
         return ok({ alocacaoId })

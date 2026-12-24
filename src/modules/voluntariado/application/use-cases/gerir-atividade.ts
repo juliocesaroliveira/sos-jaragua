@@ -139,7 +139,14 @@ export type EntradaAlterarStatusAtividade = {
     status: StatusAtividade
 }
 
-/** Encerramento/cancelamento de atividade (BRD §3.3). */
+/**
+ * Encerramento, cancelamento e reabertura de atividade (BRD §3.3).
+ *
+ * Cancelar não remove as alocações. Por isso reabrir **depois de um
+ * cancelamento** também avisa: a pessoa segue escalada, mas a última notícia
+ * que teve foi "você não precisa comparecer". Encerrar não avisa ninguém, então
+ * reabrir uma encerrada também não.
+ */
 export class AlterarStatusAtividadeUseCase implements UseCase<EntradaAlterarStatusAtividade, { id: string }> {
     constructor(
         private readonly atividades: AtividadeRepository,
@@ -150,9 +157,13 @@ export class AlterarStatusAtividadeUseCase implements UseCase<EntradaAlterarStat
         const atividade = await this.atividades.buscarPorId(id)
         if (!atividade) return falha(new NaoEncontradoError('Atividade não encontrada.'))
 
+        const aviso = avisoDaMudanca(atividade, status)
         // Lista os destinatários **antes** de mudar o status: cancelar não
         // remove alocações, mas manter a ordem deixa a intenção explícita.
-        const destinatarios = status === 'cancelada' ? await this.atividades.destinatariosDaAtividade(id) : []
+        // Quem só tem turno já terminado não tem o que mudar na agenda.
+        const destinatarios = aviso
+            ? await this.atividades.destinatariosDaAtividade(id, { terminaDepoisDe: new Date() })
+            : []
 
         await withAudit(
             {
@@ -165,13 +176,12 @@ export class AlterarStatusAtividadeUseCase implements UseCase<EntradaAlterarStat
             () => this.atividades.alterarStatus({ id, status })
         )
 
-        if (destinatarios.length > 0) {
+        if (aviso && destinatarios.length > 0) {
             await this.notificacoes.enviarEmLote(
                 destinatarios.map((d) => ({
                     evento: 'alteracao_atividade' as const,
                     destinatarioUserId: d.userId,
-                    titulo: 'Atividade cancelada',
-                    mensagem: `A atividade "${atividade.titulo}" foi cancelada. Você não precisa comparecer.`,
+                    ...aviso,
                     contexto: { atividadeId: id }
                 }))
             )
@@ -179,6 +189,22 @@ export class AlterarStatusAtividadeUseCase implements UseCase<EntradaAlterarStat
 
         return ok({ id })
     }
+}
+
+function avisoDaMudanca(atividade: Atividade, novo: StatusAtividade): { titulo: string; mensagem: string } | null {
+    if (novo === 'cancelada' && atividade.status !== 'cancelada') {
+        return {
+            titulo: 'Atividade cancelada',
+            mensagem: `A atividade "${atividade.titulo}" foi cancelada. Você não precisa comparecer.`
+        }
+    }
+    if (novo === 'aberta' && atividade.status === 'cancelada') {
+        return {
+            titulo: 'Atividade reaberta',
+            mensagem: `A atividade "${atividade.titulo}" foi reaberta e sua escala continua confirmada. Confira o horário em "Minhas atividades". Se não puder ir, desista do turno em "Atividades abertas".`
+        }
+    }
+    return null
 }
 
 function validarCamposAtividade(entrada: {

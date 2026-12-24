@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { listarHabilidades } from '@/src/modules/voluntariado/presentation/queries/lookups'
-import { contarVoluntariosAprovados } from '@/src/modules/voluntariado/presentation/queries/candidaturas'
+import { contarPublicoConvocacao } from '@/src/modules/voluntariado/presentation/queries/candidaturas'
 import { ConvocacaoForm } from './convocacao-form'
 import { exigirAcessoA } from '@/src/shared/auth/sessao'
 
@@ -36,7 +36,7 @@ async function Formulario() {
     // ROLES_STAFF (DESIGN.md §6.2).
     await exigirAcessoA('/convocacao')
 
-    const [habilidades, totalAprovados] = await Promise.all([listarHabilidades(), contarVoluntariosAprovados()])
+    const [habilidades, publico] = await Promise.all([listarHabilidades(), contarPublicoConvocacao()])
 
-    return <ConvocacaoForm habilidades={habilidades} totalAprovados={totalAprovados} />
+    return <ConvocacaoForm habilidades={habilidades} publico={publico} />
 }

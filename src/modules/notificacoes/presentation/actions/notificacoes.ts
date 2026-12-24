@@ -9,6 +9,7 @@ import { voluntarioHabilidade, voluntarioPerfil } from '@/db/schema/voluntariado
 import { erroAction, type ResultadoAction } from '@/src/shared/kernel'
 import type { Role } from '@/src/shared/auth/roles'
 import { obterSessao } from '@/src/shared/auth/sessao'
+import { LIMITE_MENSAGEM_CONVOCACAO, LIMITE_TITULO_CONVOCACAO } from '../../domain/convocacao'
 import { notificacaoService } from '../../infrastructure'
 
 const ROLES_COORDENACAO: readonly Role[] = ['coordenador', 'administrador']
@@ -45,8 +46,8 @@ export async function marcarTodasComoLidas(): Promise<ResultadoAction<{ total: n
 }
 
 const esquemaBroadcast = z.object({
-    titulo: z.string().min(1).max(120),
-    mensagem: z.string().min(1).max(2000),
+    titulo: z.string().min(1).max(LIMITE_TITULO_CONVOCACAO),
+    mensagem: z.string().min(1).max(LIMITE_MENSAGEM_CONVOCACAO),
     /** Sem filtro, vai para todos os voluntários aprovados. */
     habilidadeId: z.uuid().nullable().optional()
 })
@@ -82,7 +83,11 @@ export async function enviarBroadcast(entrada: EntradaBroadcast): Promise<Result
     }
 
     const parse = esquemaBroadcast.safeParse(entrada)
-    if (!parse.success) return erroAction('validacao', 'Informe título e mensagem da convocação.')
+    if (!parse.success)
+        return erroAction(
+            'validacao',
+            `Informe título (até ${LIMITE_TITULO_CONVOCACAO} caracteres) e mensagem (até ${LIMITE_MENSAGEM_CONVOCACAO}).`
+        )
 
     const destinatarios = await destinatariosDoBroadcast(parse.data.habilidadeId ?? null)
     if (destinatarios.length === 0) {

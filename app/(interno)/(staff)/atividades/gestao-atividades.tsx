@@ -145,7 +145,8 @@ export function GestaoAtividades({
             ) : (
                 <ul className="flex flex-col gap-3">
                     {atividades.map((a) => {
-                        const deficit = a.vagasPreenchidas < a.vagasTotais
+                        // Só atividade aberta tem vaga a preencher.
+                        const deficit = a.status === 'aberta' && a.vagasPreenchidas < a.vagasTotais
                         return (
                             <li
                                 key={a.id}
