@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
     // na estratégia de leitura de DESIGN.md §7.
     cacheComponents: true,
 
+    experimental: {
+        // Lembretes de upgrade do `next dev`/`next build` só para versões com
+        // alerta de segurança publicado.
+        agentUpgrade: 'security'
+    },
+
     // Um cabeçalho a menos em toda resposta; não informa nada a quem usa.
     poweredByHeader: false,
 
