@@ -90,3 +90,13 @@ export const RAIZ_LOOKUP = ['lookup'] as const
 export function chaveLookup(fonte: string, tipo: 'sugestoes' | 'pagina', params: Record<string, unknown>) {
     return [...RAIZ_LOOKUP, fonte, tipo, params] as const
 }
+
+/**
+ * Histórico de lançamentos de estoque (specs/027-estorno-estoque). Sem cache no
+ * servidor, então sem tag para espelhar.
+ */
+export const RAIZ_MOVIMENTACOES = ['movimentacoes'] as const
+
+export function chaveMovimentacoes(params: ParametrosPaginacao & { tipo?: string; situacao?: string; busca?: string }) {
+    return [...RAIZ_MOVIMENTACOES, params] as const
+}

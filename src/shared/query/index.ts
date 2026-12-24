@@ -11,6 +11,7 @@ export {
     chaveUsuarios,
     chaveVoluntarios,
     chaveEstoque,
+    chaveMovimentacoes,
     chaveHabilidades,
     chaveNotificacoes,
     chaveLookup,
@@ -20,5 +21,6 @@ export {
     RAIZ_USUARIOS,
     RAIZ_VOLUNTARIOS,
     RAIZ_ESTOQUE,
+    RAIZ_MOVIMENTACOES,
     RAIZ_HABILIDADES
 } from './chaves'

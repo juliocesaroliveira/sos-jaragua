@@ -67,6 +67,16 @@ export const COR_STATUS_ENVIO = {
     falhou: 'danger'
 } as const satisfies Record<string, CorBadge>
 
+export const COR_TIPO_MOVIMENTO = {
+    entrada: 'success',
+    saida: 'info',
+    descarte: 'neutral'
+} as const satisfies Record<string, CorBadge>
+
+export const COR_MOVIMENTO = {
+    estornado: 'danger'
+} as const satisfies Record<string, CorBadge>
+
 /** Mesma cor do alerta "Estoque Crítico" (§3), que este estado antecipa na tabela. */
 export const COR_ESTOQUE_ITEM = {
     abaixo_do_minimo: 'warning'

@@ -8,10 +8,10 @@ describe('catálogo da Danger Zone (research D3, data-model §1)', () => {
         expect(new Set(CATALOGO.tabelas.map((t) => t.nome)).size).toBe(26)
     })
 
-    it('classifica os 30 vínculos, cada um uma única vez', () => {
-        expect(CATALOGO.vinculos).toHaveLength(30)
+    it('classifica os 33 vínculos, cada um uma única vez', () => {
+        expect(CATALOGO.vinculos).toHaveLength(33)
         const chaves = CATALOGO.vinculos.map((v) => `${v.filho}.${v.coluna}`)
-        expect(new Set(chaves).size).toBe(30)
+        expect(new Set(chaves).size).toBe(33)
     })
 
     it('todo vínculo liga tabelas que existem no catálogo', () => {

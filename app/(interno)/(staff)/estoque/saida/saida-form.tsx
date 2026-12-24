@@ -99,7 +99,7 @@ export function SaidaForm() {
     const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({})
     /** Itens já escolhidos, por id — o esquema lê o saldo na validação, não no render. */
     const itensRef = useRef(new Map<string, ItemComSaldo>())
-    /** Dados já validados, à espera de confirmação: a saída não tem estorno. */
+    /** Dados já validados, à espera de confirmação: a saída mexe no saldo na hora. */
     const [pendente, setPendente] = useState<DadosFormulario | null>(null)
     const [enviando, setEnviando] = useState(false)
 
@@ -427,7 +427,7 @@ export function SaidaForm() {
                             Destino: <strong>{pendente.destino}</strong>. Transporte:{' '}
                             <strong>{pendente.responsavelTransporte}</strong>.
                         </p>
-                        <p>O saldo é deduzido na hora, e a saída não pode ser desfeita.</p>
+                        <p>O saldo é deduzido na hora. Se houver engano, dá para estornar em Movimentações.</p>
                     </>
                 )}
             </ConfirmacaoDialog>

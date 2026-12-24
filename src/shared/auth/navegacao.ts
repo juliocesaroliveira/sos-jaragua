@@ -35,6 +35,7 @@ export type NomeIcone =
     | 'ClipboardList'
     | 'FileSpreadsheet'
     | 'HandHeart'
+    | 'History'
     | 'House'
     | 'LayoutDashboard'
     | 'Megaphone'
@@ -236,6 +237,7 @@ export const NAVEGACAO: readonly ItemNavegacao[] = [
         roles: STAFF,
         atalho: { descricao: 'Registre a saída de itens e kits para atendimento.' }
     },
+    { href: '/estoque/movimentacoes', rotulo: 'Movimentações', icone: 'History', grupo: 'estoque', roles: STAFF },
     { href: '/estoque/kits', rotulo: 'Kits', icone: 'Package', grupo: 'estoque', roles: COORDENACAO },
     { href: '/estoque/descarte', rotulo: 'Descarte', icone: 'Trash2', grupo: 'estoque', roles: COORDENACAO },
 

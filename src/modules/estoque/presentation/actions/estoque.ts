@@ -8,10 +8,12 @@ import { agendarAlertasDeEstoque } from '@/src/modules/notificacoes/presentation
 import type { Role } from '@/src/shared/auth/roles'
 import { comAtorDaSessao, obterSessao } from '@/src/shared/auth/sessao'
 import { CATEGORIAS_ITEM, CONDICOES_ITEM, UNIDADES_MEDIDA } from '../../domain/item'
+import { TIPOS_MOVIMENTO, podeEstornar } from '../../domain/estorno'
 import type { ComponenteInformado } from '../../domain/receita-kit'
 import {
     descarteRepository,
     entradaRepository,
+    estornoRepository,
     itemRepository,
     kitRepository,
     nomesDeKits,
@@ -23,12 +25,14 @@ import { RegistrarSaidaUseCase } from '../../application/use-cases/registrar-sai
 import { RegistrarDescarteUseCase } from '../../application/use-cases/registrar-descarte'
 import { DefinirEstoqueMinimoUseCase } from '../../application/use-cases/definir-estoque-minimo'
 import { EditarItemUseCase } from '../../application/use-cases/editar-item'
+import { EstornarMovimentoUseCase } from '../../application/use-cases/estornar-movimento'
 import { SalvarKitUseCase } from '../../application/use-cases/salvar-kit'
 
 /**
  * Matriz de permissões do BRD §2 / DESIGN.md §6.2:
  * - entrada, saída e estoque mínimo do item: Membro Defesa Civil, Coordenador,
  *   Administrador (o mínimo, pela decisão I1 da feature 020);
+ * - estorno: quem pode registrar o tipo de lançamento (`podeEstornar`, 027);
  * - descarte, receita de kit e correção do cadastro do item: só Coordenador e Administrador.
  */
 const ROLES_OPERACAO: readonly Role[] = ['membro_defesa_civil', 'coordenador', 'administrador']
@@ -172,6 +176,38 @@ export async function registrarDescarte(
 
     const useCase = new RegistrarDescarteUseCase(descarteRepository)
     const resultado = await comAtorDaSessao(ator, () => useCase.executar({ ...parse.data, registradoPor: ator.userId }))
+
+    if (resultado.ok) {
+        invalidarSaldo()
+        agendarAlertasDeEstoque({ estoqueCritico: true })
+    }
+
+    return serializar(resultado)
+}
+
+// -- Estorno (specs/027-estorno-estoque) --------------------------------------
+
+const esquemaEstorno = z.object({
+    tipo: z.enum(TIPOS_MOVIMENTO),
+    id: z.uuid(),
+    // Tamanho mínimo e máximo ficam no domínio.
+    motivo: z.string()
+})
+
+export async function estornarMovimento(
+    entrada: z.infer<typeof esquemaEstorno>
+): Promise<ResultadoAction<{ id: string }>> {
+    const ator = await exigir(ROLES_OPERACAO)
+    if (!ator) return erroAction('nao_autorizado', 'Você não tem permissão para estornar lançamentos.')
+
+    const parse = esquemaEstorno.safeParse(entrada)
+    if (!parse.success) return erroAction('validacao', 'Revise os campos do formulário.')
+    if (!podeEstornar(parse.data.tipo, ator.role)) {
+        return erroAction('nao_autorizado', 'Somente coordenação pode estornar descartes.')
+    }
+
+    const useCase = new EstornarMovimentoUseCase(estornoRepository)
+    const resultado = await comAtorDaSessao(ator, () => useCase.executar({ ...parse.data, estornadoPor: ator.userId }))
 
     if (resultado.ok) {
         invalidarSaldo()

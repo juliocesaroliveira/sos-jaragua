@@ -1,4 +1,5 @@
 import type { CategoriaItem, CondicaoItem, TipoSaida, UnidadeMedida } from '../../domain/item'
+import type { TipoMovimento } from '../../domain/estorno'
 import type { ComponenteInformado, ComponenteReceita, ItemConsolidado } from '../../domain/receita-kit'
 
 /** Ports do módulo de Estoque (DESIGN.md §4). */
@@ -94,6 +95,20 @@ export interface DescarteRepository {
         motivo?: string | null
         registradoPor: string
     }): Promise<{ descarteId: string } | { deficits: Deficit[] }>
+}
+
+export interface EstornoRepository {
+    /**
+     * Marca o lançamento e devolve o saldo em **uma** transação. Trava o
+     * lançamento antes dos saldos: dois estornos simultâneos mudam o saldo uma
+     * vez só. `deficits` quando estornar a entrada deixaria o saldo negativo.
+     */
+    estornar(pedido: {
+        tipo: TipoMovimento
+        id: string
+        motivo: string
+        estornadoPor: string
+    }): Promise<{ itens: ItemConsolidado[] } | { recusa: 'nao_encontrado' | 'ja_estornado' } | { deficits: Deficit[] }>
 }
 
 export type Kit = {

@@ -245,7 +245,7 @@ const TABELAS: readonly TabelaGerenciavel[] = [
             colunas: ['quantidade', 'criado_em'],
             pai: { coluna: 'item_id', tabela: 'item', colunaRotulo: 'nome' }
         },
-        colunasExibidas: ['item_id', 'quantidade', 'condicao', 'kit_destino_id', 'criado_em'],
+        colunasExibidas: ['item_id', 'quantidade', 'condicao', 'kit_destino_id', 'criado_em', 'estornado_em'],
         colunasSensiveis: [],
         colunasCredencial: []
     },
@@ -255,7 +255,7 @@ const TABELAS: readonly TabelaGerenciavel[] = [
         area: 'estoque',
         chavePrimaria: ID,
         rotuloRegistro: { colunas: ['destino', 'criado_em'] },
-        colunasExibidas: ['tipo', 'destino', 'responsavel_transporte', 'criado_em'],
+        colunasExibidas: ['tipo', 'destino', 'responsavel_transporte', 'criado_em', 'estornado_em'],
         colunasSensiveis: [],
         colunasCredencial: []
     },
@@ -278,7 +278,7 @@ const TABELAS: readonly TabelaGerenciavel[] = [
             colunas: ['quantidade', 'criado_em'],
             pai: { coluna: 'item_id', tabela: 'item', colunaRotulo: 'nome' }
         },
-        colunasExibidas: ['item_id', 'quantidade', 'motivo', 'criado_em'],
+        colunasExibidas: ['item_id', 'quantidade', 'motivo', 'criado_em', 'estornado_em'],
         colunasSensiveis: [],
         colunasCredencial: []
     },
@@ -417,11 +417,14 @@ const VINCULOS: readonly Vinculo[] = [
     v('entrada', 'item_id', 'item', true, 'restrict', 'historico'),
     v('entrada', 'kit_destino_id', 'kit', false, 'set null', 'historico'),
     v('entrada', 'registrado_por', 'user', true, 'no action', 'historico'),
+    v('entrada', 'estornado_por', 'user', false, 'set null', 'historico'),
     v('saida', 'registrado_por', 'user', true, 'no action', 'historico'),
+    v('saida', 'estornado_por', 'user', false, 'set null', 'historico'),
     v('saida_item', 'saida_id', 'saida', true, 'cascade', 'inseparavel'),
     v('saida_item', 'item_id', 'item', true, 'restrict', 'historico'),
     v('descarte', 'item_id', 'item', true, 'restrict', 'historico'),
     v('descarte', 'registrado_por', 'user', true, 'no action', 'historico'),
+    v('descarte', 'estornado_por', 'user', false, 'set null', 'historico'),
 
     // Logística
     v('crise_variaveis', 'atualizado_por', 'user', true, 'no action', 'historico'),

@@ -2,6 +2,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { escaparLike } from '@/src/shared/busca/escapar-like'
 import { db, type Transacao, ordemAlfabetica } from '@/src/shared/db/postgres'
 import { descarte, entrada, item, kit, kitReceitaItem, saida, saidaItem, saldoEstoque } from '@/db/schema/estoque'
+import type { TipoMovimento } from '../../domain/estorno'
 import { arredondar, paraNumeric, paraNumero } from '../../domain/quantidade'
 import {
     normalizarNomeItem,
@@ -15,6 +16,7 @@ import type {
     Deficit,
     DescarteRepository,
     EntradaRepository,
+    EstornoRepository,
     Item,
     ItemRepository,
     Kit,
@@ -168,17 +170,21 @@ export const entradaRepository: EntradaRepository = {
  * lock, ambas leriam o mesmo saldo e as duas passariam na validação.
  */
 async function travarSaldos(tx: Transacao, itemIds: string[]) {
-    return tx
-        .select({
-            itemId: saldoEstoque.itemId,
-            quantidadeAtual: saldoEstoque.quantidadeAtual,
-            nome: item.nome,
-            unidadeMedida: item.unidadeMedida
-        })
-        .from(saldoEstoque)
-        .innerJoin(item, eq(item.id, saldoEstoque.itemId))
-        .where(inArray(saldoEstoque.itemId, itemIds))
-        .for('update', { of: saldoEstoque })
+    return (
+        tx
+            .select({
+                itemId: saldoEstoque.itemId,
+                quantidadeAtual: saldoEstoque.quantidadeAtual,
+                nome: item.nome,
+                unidadeMedida: item.unidadeMedida
+            })
+            .from(saldoEstoque)
+            .innerJoin(item, eq(item.id, saldoEstoque.itemId))
+            .where(inArray(saldoEstoque.itemId, itemIds))
+            // Ordem fixa: duas transações com itens em comum não se bloqueiam em cruz.
+            .orderBy(saldoEstoque.itemId)
+            .for('update', { of: saldoEstoque })
+    )
 }
 
 /** Confronta necessidade × saldo travado e devolve os itens deficitários. */
@@ -285,6 +291,74 @@ export const descarteRepository: DescarteRepository = {
             return { descarteId: linha.id }
         })
     }
+}
+
+// -- Estorno (specs/027-estorno-estoque) --------------------------------------
+
+const TABELA_DO_MOVIMENTO = { entrada, saida, descarte } as const
+
+export const estornoRepository: EstornoRepository = {
+    async estornar({ tipo, id, motivo, estornadoPor }) {
+        const tabela = TABELA_DO_MOVIMENTO[tipo]
+
+        return db.transaction(async (tx) => {
+            const [lancamento] = await tx
+                .select({ estornadoEm: tabela.estornadoEm })
+                .from(tabela)
+                .where(eq(tabela.id, id))
+                .for('update')
+            if (!lancamento) return { recusa: 'nao_encontrado' }
+            if (lancamento.estornadoEm) return { recusa: 'ja_estornado' }
+
+            const itens = await itensDoMovimento(tx, tipo, id)
+            const saldos = await travarSaldos(
+                tx,
+                itens.map((i) => i.itemId)
+            )
+
+            if (tipo === 'entrada') {
+                const deficits = calcularDeficits(itens, saldos)
+                if (deficits.length > 0) return { deficits }
+            }
+
+            await tx
+                .update(tabela)
+                .set({ estornadoEm: new Date(), estornadoPor, motivoEstorno: motivo })
+                .where(eq(tabela.id, id))
+
+            for (const i of itens) {
+                const variacao = paraNumeric(tipo === 'entrada' ? -i.quantidade : i.quantidade)
+                await tx
+                    .update(saldoEstoque)
+                    .set({
+                        quantidadeAtual: sql`${saldoEstoque.quantidadeAtual} + ${variacao}`,
+                        atualizadoEm: new Date()
+                    })
+                    .where(eq(saldoEstoque.itemId, i.itemId))
+            }
+
+            return { itens }
+        })
+    }
+}
+
+/** Quantidades gravadas no lançamento — nunca as da receita atual do kit. */
+async function itensDoMovimento(tx: Transacao, tipo: TipoMovimento, id: string): Promise<ItemConsolidado[]> {
+    if (tipo === 'saida') {
+        const linhas = await tx
+            .select({ itemId: saidaItem.itemId, quantidade: sql<string>`sum(${saidaItem.quantidade})` })
+            .from(saidaItem)
+            .where(eq(saidaItem.saidaId, id))
+            .groupBy(saidaItem.itemId)
+        return linhas.map((l) => ({ itemId: l.itemId, quantidade: paraNumero(l.quantidade) }))
+    }
+
+    const tabela = TABELA_DO_MOVIMENTO[tipo]
+    const linhas = await tx
+        .select({ itemId: tabela.itemId, quantidade: tabela.quantidade })
+        .from(tabela)
+        .where(eq(tabela.id, id))
+    return linhas.map((l) => ({ itemId: l.itemId, quantidade: paraNumero(l.quantidade) }))
 }
 
 // -- Kits e receitas (BR-EST-02, BR-EST-03) -----------------------------------

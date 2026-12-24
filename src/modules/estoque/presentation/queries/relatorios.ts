@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, count, desc, eq, gte, lt, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, isNull, lt, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { db, ordemAlfabetica } from '@/src/shared/db/postgres'
 import { descarte, entrada, item, kit, saida, saidaItem, saldoEstoque } from '@/db/schema/estoque'
 import { contemTexto } from '@/src/shared/db/postgres/busca'
@@ -20,7 +20,8 @@ import type { CategoriaItem, CondicaoItem, TipoSaida, UnidadeMedida } from '../.
  *   resolvido em lote por Identidade (regra da feature, T017);
  * - paginam por janela (`limite`/`deslocamento`) com ordenação **estável** —
  *   desempate pelo id da linha —, senão a exportação em lotes repetiria ou
- *   pularia linhas com o mesmo `criado_em`.
+ *   pularia linhas com o mesmo `criado_em`;
+ * - ignoram lançamentos estornados (specs/027-estorno-estoque, FR-007).
  */
 
 export type Intervalo = { inicio: Date; fimExclusivo: Date }
@@ -124,6 +125,7 @@ export type LinhaSaidaRelatorio = {
 
 function condicoesSaidas(filtros: FiltrosSaidas): SQL | undefined {
     return and(
+        isNull(saida.estornadoEm),
         noIntervalo(saida.criadoEm, filtros.intervalo),
         filtros.tipo ? eq(saida.tipo, filtros.tipo) : undefined,
         filtros.destino ? contemTexto(saida.destino, filtros.destino) : undefined,
@@ -193,6 +195,7 @@ export type LinhaEntradaRelatorio = {
 
 function condicoesEntradas(filtros: FiltrosEntradas): SQL | undefined {
     return and(
+        isNull(entrada.estornadoEm),
         noIntervalo(entrada.criadoEm, filtros.intervalo),
         filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined,
         filtros.condicao ? eq(entrada.condicao, filtros.condicao) : undefined
@@ -251,6 +254,7 @@ export type LinhaDescarteRelatorio = {
 
 function condicoesDescartes(filtros: FiltrosDescartes): SQL | undefined {
     return and(
+        isNull(descarte.estornadoEm),
         noIntervalo(descarte.criadoEm, filtros.intervalo),
         filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined
     )
@@ -354,6 +358,7 @@ export type LinhaValidade = {
 
 function condicoesValidades(filtros: FiltrosValidades): SQL | undefined {
     return and(
+        isNull(entrada.estornadoEm),
         eq(entrada.perecivel, true),
         // `date` comparado a `date`: data civil, sem fuso.
         lte(entrada.dataValidade, filtros.limite),
@@ -431,11 +436,11 @@ export async function movimentacaoRelatorio(filtros: {
     const { inicio, fimExclusivo } = filtros.intervalo
 
     const somaEntradas = (de: SQL) =>
-        sql<string>`coalesce((select sum(e.quantidade) from entrada e where e.item_id = ${item.id} and ${de}), 0)`
+        sql<string>`coalesce((select sum(e.quantidade) from entrada e where e.estornado_em is null and e.item_id = ${item.id} and ${de}), 0)`
     const somaSaidas = (de: SQL) =>
-        sql<string>`coalesce((select sum(si.quantidade) from saida_item si inner join saida s on s.id = si.saida_id where si.item_id = ${item.id} and ${de}), 0)`
+        sql<string>`coalesce((select sum(si.quantidade) from saida_item si inner join saida s on s.id = si.saida_id where s.estornado_em is null and si.item_id = ${item.id} and ${de}), 0)`
     const somaDescartes = (de: SQL) =>
-        sql<string>`coalesce((select sum(d.quantidade) from descarte d where d.item_id = ${item.id} and ${de}), 0)`
+        sql<string>`coalesce((select sum(d.quantidade) from descarte d where d.estornado_em is null and d.item_id = ${item.id} and ${de}), 0)`
 
     const linhas = await db
         .select({
@@ -511,6 +516,7 @@ function consultaEntregas(filtros: { intervalo: Intervalo; categoria?: Categoria
         .innerJoin(item, eq(item.id, saidaItem.itemId))
         .where(
             and(
+                isNull(saida.estornadoEm),
                 noIntervalo(saida.criadoEm, filtros.intervalo),
                 filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined
             )

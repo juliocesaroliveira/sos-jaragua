@@ -4,7 +4,12 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { db } from '@/src/shared/db/postgres'
 import { user } from '@/db/schema/identidade'
 import { alocacao, atividade, atividadeCategoria, turno } from '@/db/schema/voluntariado'
-import { entrada, item, saldoEstoque } from '@/db/schema/estoque'
+import { entrada, item, saida, saldoEstoque } from '@/db/schema/estoque'
+import {
+    entradaRepository,
+    estornoRepository,
+    saidaRepository
+} from '@/src/modules/estoque/infrastructure/drizzle/estoque-repository'
 import { REGISTROS_SISTEMA } from '@/src/shared/kernel/registros-sistema'
 import { GerarPreviaUseCase } from '../../application/use-cases/gerar-previa'
 import { ExecutarAcaoUseCase } from '../../application/use-cases/executar-acao'
@@ -247,5 +252,60 @@ describe('recusas', () => {
         if (!resultado.ok) expect(resultado.erro.codigo).toBe('auditoria_indisponivel')
         expect(await db.select().from(user).where(eq(user.id, c.pessoa))).toHaveLength(1)
         expect(await db.select().from(alocacao).where(eq(alocacao.id, c.alocacao))).toHaveLength(1)
+    })
+})
+
+describe('lançamentos estornados (027, FR-008)', () => {
+    it('prévia e recálculo ignoram os estornados, e excluir quem estornou não desfaz o estorno', async () => {
+        const c = await cenario()
+        const quemEstornou = await novoUsuario()
+        const estorno = { motivo: 'teste de estorno', estornadoPor: quemEstornou }
+
+        const valida = await entradaRepository.registrar({
+            itemId: c.item,
+            quantidade: 8,
+            condicao: 'novo',
+            perecivel: false,
+            registradoPor: c.pessoa
+        })
+        const saiu = await saidaRepository.registrar({
+            tipo: 'avulso',
+            destino: 'DZ',
+            responsavelTransporte: 'DZ',
+            registradoPor: c.pessoa,
+            itens: [{ itemId: c.item, quantidade: 3 }]
+        })
+        if (!('saidaId' in saiu)) throw new Error('saída bloqueada')
+        await estornoRepository.estornar({ tipo: 'saida', id: saiu.saidaId, ...estorno })
+        await estornoRepository.estornar({ tipo: 'entrada', id: c.entrada, ...estorno })
+
+        try {
+            const usuario = await previaEExecucao({
+                acao: 'excluir_selecionados',
+                tabela: 'user',
+                chaves: [quemEstornou],
+                modo: 'preservacao'
+            })
+            expect(usuario.resultado.ok).toBe(true)
+            const [estornada] = await db.select().from(entrada).where(eq(entrada.id, c.entrada))
+            expect(estornada).toMatchObject({ estornadoPor: null, motivoEstorno: estorno.motivo })
+            expect(estornada.estornadoEm).not.toBeNull()
+
+            const { previa, resultado } = await previaEExecucao({
+                acao: 'excluir_selecionados',
+                tabela: 'entrada',
+                chaves: [c.entrada],
+                modo: 'preservacao'
+            })
+            expect(previa.saldos).toMatchObject([{ itemId: c.item, atual: 8, resultante: 8 }])
+            expect(resultado.ok).toBe(true)
+            const [saldo] = await db.select().from(saldoEstoque).where(eq(saldoEstoque.itemId, c.item))
+            expect(Number(saldo.quantidadeAtual)).toBe(8)
+            expect(await db.select().from(entrada).where(eq(entrada.itemId, c.item))).toMatchObject([
+                { id: valida.entradaId }
+            ])
+        } finally {
+            await db.delete(saida).where(eq(saida.id, saiu.saidaId))
+        }
     })
 })
