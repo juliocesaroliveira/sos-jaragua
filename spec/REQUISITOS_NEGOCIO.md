@@ -112,9 +112,9 @@ O **SOS Jaraguá** é uma plataforma web para gestão de crises pela Defesa Civi
 
 | Evento / Gatilho        | Destinatário         | Canal                          | Conteúdo da Mensagem (Resumo)                                            |
 | :---------------------- | :------------------- | :----------------------------- | :----------------------------------------------------------------------- |
-| Triagem Concluída       | Voluntário           | E-mail / Plataforma / WhatsApp | "Seu cadastro foi aprovado. Você agora é um voluntário."                 |
+| Triagem Concluída       | Voluntário           | E-mail / Plataforma / WhatsApp | "Seu cadastro foi aprovado. Você agora é um voluntário." Na rejeição, o motivo e como reenviar. |
 | Atividade Atribuída     | Voluntário           | E-mail / Plataforma / WhatsApp | Detalhes da tarefa, data, turno (horário) e local.                       |
-| Alteração de Atividade  | Voluntário           | E-mail / Plataforma / WhatsApp | Aviso de mudança de local, horário ou cancelamento.                      |
+| Alteração de Atividade  | Voluntário           | E-mail / Plataforma / WhatsApp | Aviso de mudança de local, horário, cancelamento ou reabertura após cancelamento. |
 | Lembrete de Turno       | Voluntário           | Plataforma / WhatsApp          | Disparado 2h antes do início do turno estabelecido.                      |
 | _Broadcast_ de Urgência | Todos os Voluntários | E-mail / Plataforma / WhatsApp | Disparo manual do Coordenador para convocação em massa.                  |
 | Cadastros Acumulados    | Coordenadores        | Plataforma (Alerta)            | "Existem X cadastros de voluntários aguardando aprovação."               |

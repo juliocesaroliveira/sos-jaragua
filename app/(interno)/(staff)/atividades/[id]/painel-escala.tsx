@@ -158,6 +158,7 @@ export function PainelEscala({
                                     horario={`${formatarHora(t.inicio)} – ${formatarHora(t.fim)} · ${formatarData(t.inicio)}`}
                                     preenchidas={t.preenchidas}
                                     vagas={t.vagas}
+                                    sinalizarDeficit={podeAlocar}
                                     acoes={
                                         podeAlocar && (
                                             <Tooltip conteudo={rotuloAlocar}>

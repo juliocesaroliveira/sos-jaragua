@@ -15,12 +15,14 @@ export interface KanbanCardProps {
     horario: string
     preenchidas: number
     vagas: number
+    /** `false` em atividade encerrada ou cancelada: não há vaga a preencher. */
+    sinalizarDeficit?: boolean
     detalhe?: ReactNode
     acoes?: ReactNode
 }
 
-export function KanbanCard({ horario, preenchidas, vagas, detalhe, acoes }: KanbanCardProps) {
-    const deficit = preenchidas < vagas
+export function KanbanCard({ horario, preenchidas, vagas, sinalizarDeficit = true, detalhe, acoes }: KanbanCardProps) {
+    const deficit = sinalizarDeficit && preenchidas < vagas
     const faltam = vagas - preenchidas
 
     return (

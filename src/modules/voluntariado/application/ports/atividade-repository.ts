@@ -30,6 +30,14 @@ export type DestinatarioAlocacao = {
     nome: string
 }
 
+/** Destinatário de uma alocação específica, com o que identifica o turno para ele. */
+export type DestinatarioDoTurno = DestinatarioAlocacao & {
+    atividadeId: string
+    atividadeTitulo: string
+    inicio: Date
+    fim: Date
+}
+
 export type OrigemAlocacao = 'gestao' | 'inscricao_propria'
 
 /** Participante + dados da alocação — comum à alocação manual e à inscrição própria. */
@@ -102,8 +110,11 @@ export interface AtividadeRepository {
 
     cancelarAlocacao(alocacaoId: string): Promise<void>
 
-    /** Destinatários das notificações de alteração/cancelamento de atividade. */
-    destinatariosDaAtividade(atividadeId: string): Promise<DestinatarioAlocacao[]>
+    /**
+     * Destinatários das notificações de mudança na atividade. Com
+     * `terminaDepoisDe`, só quem tem turno que ainda não terminou nesse instante.
+     */
+    destinatariosDaAtividade(atividadeId: string, opcoes?: { terminaDepoisDe?: Date }): Promise<DestinatarioAlocacao[]>
 
-    destinatarioDaAlocacao(alocacaoId: string): Promise<DestinatarioAlocacao | null>
+    destinatarioDaAlocacao(alocacaoId: string): Promise<DestinatarioDoTurno | null>
 }

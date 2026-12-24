@@ -1,9 +1,9 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { asc, count, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import { db, COLLATE_PT_BR } from '@/src/shared/db/postgres'
 import { user } from '@/db/schema/identidade'
-import { voluntarioPerfil } from '@/db/schema/voluntariado'
+import { voluntarioHabilidade, voluntarioPerfil } from '@/db/schema/voluntariado'
 import { CACHE_LIFE, CACHE_TAGS } from '@/src/shared/cache'
 import { paginarComClamp, type PaginaDe, type ParametrosPaginacao } from '@/src/shared/paginacao/esquema'
 import type { Disponibilidade, TipoVeiculo } from '../../domain/candidatura'
@@ -140,19 +140,40 @@ export type LinhaVoluntario = {
 }
 
 /**
- * Total de voluntários aprovados — o público da convocação de urgência
- * (NOT-05). Só a contagem: a tela não precisa de nenhuma linha.
+ * Alcance da convocação de urgência (NOT-05): total e por habilidade, com os
+ * mesmos critérios do envio (aprovado **e** com conta ativa).
+ *
+ * **Não** cacheada: é o número que a pessoa confirma antes de um disparo sem
+ * desfazer, e desativar uma conta não invalida a tag da listagem.
  */
-export async function contarVoluntariosAprovados(): Promise<number> {
-    'use cache'
-    cacheTag(CACHE_TAGS.voluntariadoListagem)
-    cacheLife(CACHE_LIFE.medio)
+export async function contarPublicoConvocacao(): Promise<PublicoConvocacao> {
+    const publico = and(eq(voluntarioPerfil.status, 'aprovado'), eq(user.ativo, true))
 
-    const [linha] = await db
-        .select({ total: count() })
-        .from(voluntarioPerfil)
-        .where(eq(voluntarioPerfil.status, 'aprovado'))
-    return linha?.total ?? 0
+    const [[linha], porHabilidade] = await Promise.all([
+        db
+            .select({ total: count() })
+            .from(voluntarioPerfil)
+            .innerJoin(user, eq(user.id, voluntarioPerfil.userId))
+            .where(publico),
+        db
+            .select({ habilidadeId: voluntarioHabilidade.habilidadeId, total: count() })
+            .from(voluntarioHabilidade)
+            .innerJoin(voluntarioPerfil, eq(voluntarioPerfil.id, voluntarioHabilidade.voluntarioPerfilId))
+            .innerJoin(user, eq(user.id, voluntarioPerfil.userId))
+            .where(publico)
+            .groupBy(voluntarioHabilidade.habilidadeId)
+    ])
+
+    return {
+        total: linha?.total ?? 0,
+        porHabilidade: Object.fromEntries(porHabilidade.map((h) => [h.habilidadeId, h.total]))
+    }
+}
+
+export type PublicoConvocacao = {
+    total: number
+    /** Habilidade sem ninguém não aparece aqui. */
+    porHabilidade: Record<string, number>
 }
 
 /**

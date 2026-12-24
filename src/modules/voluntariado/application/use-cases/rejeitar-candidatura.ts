@@ -8,6 +8,7 @@ import {
     type UseCase
 } from '@/src/shared/kernel'
 import { withAudit } from '@/src/modules/auditoria'
+import type { NotificacaoService } from '@/src/modules/notificacoes/application/ports/notificacao-service'
 import type { VoluntarioRepository } from '../ports/voluntario-repository'
 
 export type EntradaRejeitarCandidatura = {
@@ -20,10 +21,14 @@ export type EntradaRejeitarCandidatura = {
  * BR-VOL-02 — rejeição de candidatura.
  *
  * O motivo é obrigatório: é o que o candidato precisa para corrigir e reenviar
- * (o reenvio é permitido e reaproveita a mesma linha, BR-VOL-01).
+ * (o reenvio é permitido e reaproveita a mesma linha, BR-VOL-01). Por isso o
+ * texto da equipe vai inteiro na notificação, enviada depois da escrita.
  */
 export class RejeitarCandidaturaUseCase implements UseCase<EntradaRejeitarCandidatura, { perfilId: string }> {
-    constructor(private readonly voluntarios: VoluntarioRepository) {}
+    constructor(
+        private readonly voluntarios: VoluntarioRepository,
+        private readonly notificacoes: NotificacaoService
+    ) {}
 
     async executar({
         perfilId,
@@ -41,6 +46,11 @@ export class RejeitarCandidaturaUseCase implements UseCase<EntradaRejeitarCandid
 
         const perfil = await this.voluntarios.buscarPorId(perfilId)
         if (!perfil) return falha(new NaoEncontradoError('Candidatura não encontrada.'))
+        // Duas pessoas podem ter a mesma candidatura aberta na fila: a segunda
+        // decisão não pode sobrepor a primeira nem avisar o candidato de novo.
+        if (perfil.status !== 'pendente') {
+            return falha(new ValidacaoError('Esta candidatura já foi decidida. Atualize a página.'))
+        }
 
         await withAudit(
             {
@@ -55,6 +65,15 @@ export class RejeitarCandidaturaUseCase implements UseCase<EntradaRejeitarCandid
             },
             () => this.voluntarios.rejeitar({ perfilId, aprovadoPor, motivo: motivoLimpo })
         )
+
+        const motivoPontuado = /[.!?…]$/.test(motivoLimpo) ? motivoLimpo : `${motivoLimpo}.`
+        await this.notificacoes.enviar({
+            evento: 'triagem_concluida',
+            destinatarioUserId: perfil.userId,
+            titulo: 'Seu cadastro não foi aprovado',
+            mensagem: `Olá, ${perfil.nomeCompleto}. Seu cadastro de voluntário não foi aprovado. Motivo: ${motivoPontuado} Você pode corrigir os dados e enviar de novo em "Quero ser voluntário".`,
+            contexto: { voluntarioPerfilId: perfilId }
+        })
 
         return ok({ perfilId })
     }

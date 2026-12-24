@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge, COR_STATUS_ATIVIDADE, ROTULO_STATUS_ATIVIDADE } from '@/src/shared/ui/badge/badge'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { exigirRoles } from '@/src/shared/auth/sessao'
-import { listarMinhasAtividades } from '@/src/modules/voluntariado/presentation/queries/atividades'
+import { listarMinhasAtividades, type MinhaAtividade } from '@/src/modules/voluntariado/presentation/queries/atividades'
+import { separarMinhasAtividades } from '@/src/modules/voluntariado/presentation/separar-minhas-atividades'
 
 export const metadata: Metadata = {
     title: 'Minhas atividades — SOS Jaraguá'
@@ -26,7 +28,7 @@ export default function MinhasAtividadesPage() {
             <header className="flex flex-col gap-1">
                 <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">Minhas atividades</h1>
                 <p className="text-base text-neutral-500 dark:text-neutral-400">
-                    Turnos em que você está escalado, do mais próximo ao mais distante.
+                    Seus próximos turnos, do mais próximo ao mais distante.
                 </p>
             </header>
 
@@ -44,17 +46,38 @@ async function Lista() {
     )
     const atividades = await listarMinhasAtividades(ator.userId)
 
-    if (atividades.length === 0) {
-        return (
-            <Alert tom="info" titulo="Você ainda não tem turnos atribuídos">
-                Quando a coordenação escalar você para uma atividade, ela aparece aqui e você recebe uma notificação.
-            </Alert>
-        )
-    }
+    const { proximos, historico } = separarMinhasAtividades(atividades, new Date())
 
     return (
+        <>
+            {proximos.length === 0 ? (
+                <Alert tom="info" titulo="Você não tem próximos turnos">
+                    Escolha um turno em{' '}
+                    <Link href="/voluntariado/atividades-abertas" className="font-medium underline underline-offset-4">
+                        Atividades abertas
+                    </Link>
+                    . Se a coordenação escalar você, o turno aparece aqui e você recebe uma notificação.
+                </Alert>
+            ) : (
+                <ListaDeTurnos turnos={proximos} />
+            )}
+
+            {historico.length > 0 && (
+                <details className="flex flex-col gap-3">
+                    <summary className="flex min-h-11 cursor-pointer items-center text-lg font-semibold text-foreground">
+                        Histórico ({historico.length})
+                    </summary>
+                    <ListaDeTurnos turnos={historico} />
+                </details>
+            )}
+        </>
+    )
+}
+
+function ListaDeTurnos({ turnos }: { turnos: MinhaAtividade[] }) {
+    return (
         <ul className="flex flex-col gap-3">
-            {atividades.map((a) => (
+            {turnos.map((a) => (
                 <li
                     key={a.alocacaoId}
                     className="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4 shadow-sm"

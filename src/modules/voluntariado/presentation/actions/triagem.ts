@@ -53,7 +53,7 @@ export async function rejeitarCandidatura(entrada: {
     const parse = esquemaRejeitar.safeParse(entrada)
     if (!parse.success) return erroAction('validacao', 'Informe o motivo da rejeição.')
 
-    const useCase = new RejeitarCandidaturaUseCase(criarVoluntarioRepository())
+    const useCase = new RejeitarCandidaturaUseCase(criarVoluntarioRepository(), notificacaoService)
     const resultado = await comAtorDaSessao(ator, () =>
         useCase.executar({
             perfilId: parse.data.perfilId,

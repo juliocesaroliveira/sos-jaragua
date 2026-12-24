@@ -13,8 +13,10 @@ import { Input } from '@/src/shared/ui/input/input'
 import { Select } from '@/src/shared/ui/select/select'
 import { Textarea } from '@/src/shared/ui/textarea/textarea'
 import { avisar } from '@/src/shared/ui/toast/toast'
+import type { PublicoConvocacao } from '@/src/modules/voluntariado/presentation/queries/candidaturas'
 import type { Lookup } from '@/src/modules/voluntariado/presentation/queries/lookups'
 import { enviarBroadcast } from '@/src/modules/notificacoes/presentation/actions/notificacoes'
+import { LIMITE_MENSAGEM_CONVOCACAO, LIMITE_TITULO_CONVOCACAO } from '@/src/modules/notificacoes/domain/convocacao'
 import { LIMITE_MENSAGEM_WHATSAPP, parametrosDoModelo } from '@/src/modules/notificacoes/domain/whatsapp'
 
 /**
@@ -25,8 +27,14 @@ import { LIMITE_MENSAGEM_WHATSAPP, parametrosDoModelo } from '@/src/modules/noti
  * acidental não tem desfazer.
  */
 const esquema = z.object({
-    titulo: textoObrigatorio('Informe o título da convocação.'),
-    mensagem: textoObrigatorio('Escreva a mensagem da convocação.'),
+    titulo: textoObrigatorio('Informe o título da convocação.').max(
+        LIMITE_TITULO_CONVOCACAO,
+        `Use no máximo ${LIMITE_TITULO_CONVOCACAO} caracteres.`
+    ),
+    mensagem: textoObrigatorio('Escreva a mensagem da convocação.').max(
+        LIMITE_MENSAGEM_CONVOCACAO,
+        `Use no máximo ${LIMITE_MENSAGEM_CONVOCACAO} caracteres.`
+    ),
     habilidadeId: z.string().optional()
 })
 
@@ -37,7 +45,7 @@ type DadosFormulario = z.infer<typeof esquema>
 
 const VALORES_INICIAIS: DadosFormulario = { titulo: '', mensagem: '', habilidadeId: undefined }
 
-export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: Lookup[]; totalAprovados: number }) {
+export function ConvocacaoForm({ habilidades, publico }: { habilidades: Lookup[]; publico: PublicoConvocacao }) {
     const [enviando, iniciarTransicao] = useTransition()
 
     const [confirmando, setConfirmando] = useState(false)
@@ -55,6 +63,8 @@ export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: L
     } = useFormulario(esquema, { defaultValues: VALORES_INICIAIS })
 
     const habilidadeEscolhida = habilidades.find((h) => h.id === watch('habilidadeId'))
+    const alcanceDe = (habilidadeId: string) => publico.porHabilidade[habilidadeId] ?? 0
+    const alcance = habilidadeEscolhida ? alcanceDe(habilidadeEscolhida.id) : publico.total
 
     // O WhatsApp leva a mensagem numa variável de modelo de tamanho limitado
     // (024, research D7). O corte nunca é silencioso: o aviso aparece antes do
@@ -72,6 +82,14 @@ export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: L
      */
     function confirmar() {
         setErro(null)
+        if (alcance === 0) {
+            setErro(
+                habilidadeEscolhida
+                    ? `Nenhum voluntário aprovado tem a habilidade "${habilidadeEscolhida.nome}".`
+                    : 'Ainda não há voluntários aprovados para convocar.'
+            )
+            return
+        }
         setConfirmando(true)
     }
 
@@ -116,7 +134,7 @@ export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: L
                 id="titulo"
                 label="Título"
                 obrigatorio
-                apoio="Aparece como assunto do e-mail e título da notificação."
+                apoio={`Aparece como assunto do e-mail e título da notificação. Até ${LIMITE_TITULO_CONVOCACAO} caracteres.`}
                 erro={errors.titulo?.message}
                 {...register('titulo')}
             />
@@ -126,7 +144,7 @@ export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: L
                 label="Mensagem"
                 obrigatorio
                 rows={6}
-                apoio={`WhatsApp: ${mensagemAtual.length}/${LIMITE_MENSAGEM_WHATSAPP} caracteres`}
+                apoio={`${mensagemAtual.length}/${LIMITE_MENSAGEM_CONVOCACAO} caracteres. Acima de ${LIMITE_MENSAGEM_WHATSAPP}, o WhatsApp encurta.`}
                 erro={errors.mensagem?.message}
                 {...register('mensagem')}
             />
@@ -146,9 +164,9 @@ export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: L
                         ref={field.ref}
                         id="habilidadeId"
                         label="Filtrar por habilidade"
-                        placeholder={`Todos os voluntários aprovados (${totalAprovados})`}
+                        placeholder={`Todos os voluntários aprovados (${publico.total})`}
                         apoio="Sem filtro, a convocação vai para toda a base aprovada."
-                        opcoes={habilidades.map((h) => ({ value: h.id, label: h.nome }))}
+                        opcoes={habilidades.map((h) => ({ value: h.id, label: `${h.nome} (${alcanceDe(h.id)})` }))}
                         value={field.value ? [field.value] : []}
                         onValueChange={(v) => field.onChange(v[0])}
                         erro={errors.habilidadeId?.message}
@@ -171,13 +189,7 @@ export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: L
                 open={confirmando}
                 onOpenChange={setConfirmando}
                 titulo="Confirmar convocação"
-                descricao={
-                    habilidadeEscolhida
-                        ? `Será enviada aos voluntários com a habilidade "${habilidadeEscolhida.nome}".`
-                        : totalAprovados === 1
-                          ? 'Será enviada ao único voluntário aprovado.'
-                          : `Será enviada a todos os ${totalAprovados} voluntários aprovados.`
-                }
+                descricao={descreverAlcance(alcance, habilidadeEscolhida?.nome)}
                 acoes={
                     <>
                         <Button
@@ -207,6 +219,16 @@ export function ConvocacaoForm({ habilidades, totalAprovados }: { habilidades: L
             </Dialog>
         </Formulario>
     )
+}
+
+function descreverAlcance(total: number, habilidade: string | undefined): string {
+    if (habilidade) {
+        const quem = total === 1 ? 'a 1 voluntário' : `a ${total} voluntários`
+        return `Será enviada ${quem} com a habilidade "${habilidade}".`
+    }
+    return total === 1
+        ? 'Será enviada ao único voluntário aprovado.'
+        : `Será enviada a todos os ${total} voluntários aprovados.`
 }
 
 function resumoDoEnvio(total: number, whatsapp: { elegiveis: number; naoAlcancaveis: number }): string {

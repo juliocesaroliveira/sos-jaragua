@@ -626,7 +626,7 @@ rounded-lg`. Usado em listagens/dashboard durante carregamento (Suspense boundar
 - **Sem primitivo Ark equivalente** — construído do zero sobre HTML semântico
   (`<section>`/`<ul>`), sem drag-and-drop (não requerido pelo BRD).
 - `KanbanColumn`: uma por `atividade`, cabeçalho com título + contagem de turnos.
-- `KanbanCard`: um por `turno`, mostra horário, vagas preenchidas/total; aplica o
+- `KanbanCard`: um por `turno`, mostra horário, vagas preenchidas/total; em atividade aberta, aplica o
   destaque de déficit definido em §3 quando `preenchidas < vagas`.
 - Em `md-`: colunas empilhadas verticalmente (lista); em `md+`: colunas lado a lado com
   scroll horizontal ou grid fixo, conforme espaço.
