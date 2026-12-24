@@ -8,8 +8,10 @@ import { gruposVisiveis, itemAtivo, type ItemNavegacao } from '../../auth/navega
 import { ANEL_FOCO, cn } from '../cn'
 import { Logo } from '../logo/logo'
 import { Tooltip } from '../tooltip/tooltip'
+import { itensAMostra, useGruposFechados } from './grupos-fechados'
 import { ICONES } from './icones'
 import { aplicarPreferenciaColuna, lerPreferenciaAplicada, PREFERENCIA_PADRAO } from './preferencia-coluna'
+import { TituloGrupo } from './titulo-grupo'
 
 /**
  * Navegação lateral: coluna aderente, exclusiva de `lg+`. Abaixo de `lg`, a
@@ -38,6 +40,7 @@ export function SidebarNav({ itens }: SidebarNavProps) {
      * — mesmo cuidado documentado em `theme-provider.tsx` (C-02, R2).
      */
     const [preferencia, setPreferencia] = useState(PREFERENCIA_PADRAO)
+    const { fechados, alternarGrupo } = useGruposFechados()
 
     useEffect(() => {
         setPreferencia(lerPreferenciaAplicada())
@@ -151,18 +154,24 @@ export function SidebarNav({ itens }: SidebarNavProps) {
                       FR-021). Uma linha divisória assume esse papel, e o rótulo
                       permanece no DOM para leitores de tela.
                     */}
-                    <h2
-                        id={`grupo-${secao.grupo.id}`}
-                        className={cn(
-                            'text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400',
-                            recolhida ? 'sr-only' : 'px-3 pt-4 pb-1'
-                        )}
-                    >
-                        {secao.grupo.rotulo}
-                    </h2>
-                    {recolhida && <hr aria-hidden className="my-2 w-8 self-center border-border" />}
+                    {recolhida ? (
+                        <>
+                            <h2 id={`grupo-${secao.grupo.id}`} className="sr-only">
+                                {secao.grupo.rotulo}
+                            </h2>
+                            <hr aria-hidden className="my-2 w-8 self-center border-border" />
+                        </>
+                    ) : (
+                        <TituloGrupo
+                            id={`grupo-${secao.grupo.id}`}
+                            secao={secao}
+                            fechado={fechados.includes(secao.grupo.id)}
+                            onAlternar={() => alternarGrupo(secao.grupo.id)}
+                        />
+                    )}
 
-                    {secao.itens.map((item) => {
+                    {/* Na trilha de ícones não há título para reabrir o grupo: tudo à mostra. */}
+                    {itensAMostra(secao, !recolhida && fechados.includes(secao.grupo.id), ativo).map((item) => {
                         const Icone = ICONES[item.icone]
                         const ehAtivo = item === ativo
 

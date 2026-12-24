@@ -6,7 +6,9 @@ import { useEffect, useRef } from 'react'
 import { gruposVisiveis, itemAtivo, type ItemNavegacao } from '../../auth/navegacao'
 import { ANEL_FOCO, cn } from '../cn'
 import { Drawer } from '../drawer/drawer'
+import { itensAMostra, useGruposFechados } from './grupos-fechados'
 import { ICONES } from './icones'
+import { TituloGrupo } from './titulo-grupo'
 
 /**
  * Gaveta de navegação para telas pequenas (013-navegacao-lateral-responsiva,
@@ -37,6 +39,7 @@ const ESTADO_HISTORICO = 'gaveta-navegacao'
 
 export function GavetaNavegacao({ itens, aberta, onAbertaChange }: GavetaNavegacaoProps) {
     const pathname = usePathname()
+    const { fechados, alternarGrupo } = useGruposFechados()
 
     /**
      * Fechamento pelo gesto/botão de voltar do sistema (G-04, FR-008).
@@ -133,14 +136,14 @@ export function GavetaNavegacao({ itens, aberta, onAbertaChange }: GavetaNavegac
                         aria-labelledby={`gaveta-grupo-${secao.grupo.id}`}
                         className="flex flex-col"
                     >
-                        <h2
+                        <TituloGrupo
                             id={`gaveta-grupo-${secao.grupo.id}`}
-                            className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400"
-                        >
-                            {secao.grupo.rotulo}
-                        </h2>
+                            secao={secao}
+                            fechado={fechados.includes(secao.grupo.id)}
+                            onAlternar={() => alternarGrupo(secao.grupo.id)}
+                        />
 
-                        {secao.itens.map((item) => {
+                        {itensAMostra(secao, fechados.includes(secao.grupo.id), ativo).map((item) => {
                             const Icone = ICONES[item.icone]
                             const ehAtivo = item === ativo
                             return (

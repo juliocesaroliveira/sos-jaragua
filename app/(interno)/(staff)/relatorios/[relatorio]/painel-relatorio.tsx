@@ -1,10 +1,10 @@
 'use client'
 
 import { Download, FileDiff, FileSpreadsheet, RotateCcw } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { Alert } from '@/src/shared/ui/alert/alert'
+import { BotaoDownload } from '@/src/shared/ui/botao-download/botao-download'
 import { Button } from '@/src/shared/ui/button/button'
-import { cn } from '@/src/shared/ui/cn'
 import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
 import { StatCard } from '@/src/shared/ui/stat-card/stat-card'
@@ -21,9 +21,8 @@ import type { PaginaRelatorio } from '@/src/modules/contingencia/application/ger
  *
  * Genérico para os 17 relatórios: as células chegam formatadas do servidor
  * (research D2), então este componente não conhece nenhuma coluna. A
- * exportação usa `<a download>` e não `fetch` — o download é um Route Handler
- * em streaming, e o link deixa o navegador cuidar do arquivo, inclusive no
- * celular.
+ * exportação usa `BotaoDownload`, que indica a geração em andamento e mostra o
+ * motivo quando o servidor recusa.
  */
 export function PainelRelatorio({
     slug,
@@ -123,6 +122,10 @@ export function PainelRelatorio({
                         O resultado passa de 50.000 linhas. Reduza o período ou aplique mais filtros para exportar.
                     </Alert>
                 )}
+                {/*
+                  Com 0 linhas a exportação continua permitida — gera o arquivo só
+                  com o cabeçalho (caso de borda "período sem dados").
+                */}
                 <div className="flex flex-wrap items-center gap-3">
                     <span className="text-sm text-neutral-500 dark:text-neutral-400">
                         {listagem.carregando
@@ -131,21 +134,21 @@ export function PainelRelatorio({
                               ? '1 linha'
                               : `${listagem.totalCount.toLocaleString('pt-BR')} linhas`}
                     </span>
-                    <LinkExportacao
+                    <BotaoDownload
                         href={linkExportacao('xlsx')}
-                        desabilitado={excedeLimite || Boolean(listagem.erro)}
-                        principal
+                        disabled={excedeLimite || Boolean(listagem.erro)}
                         icone={<FileSpreadsheet aria-hidden className="size-5" />}
                     >
                         Exportar XLSX
-                    </LinkExportacao>
-                    <LinkExportacao
+                    </BotaoDownload>
+                    <BotaoDownload
                         href={linkExportacao('csv')}
-                        desabilitado={excedeLimite || Boolean(listagem.erro)}
+                        variant="secondary"
+                        disabled={excedeLimite || Boolean(listagem.erro)}
                         icone={<Download aria-hidden className="size-5" />}
                     >
                         Exportar CSV
-                    </LinkExportacao>
+                    </BotaoDownload>
                 </div>
             </section>
 
@@ -234,49 +237,6 @@ function TabelaAlteracoes({ alteracoes }: { alteracoes: AlteracaoCampo[] }) {
                 </tbody>
             </table>
         </div>
-    )
-}
-
-/**
- * Com 0 linhas a exportação continua permitida — gera o arquivo só com o
- * cabeçalho (caso de borda "período sem dados"). Desabilitado é só acima do
- * limite ou com erro: um link morto sem motivo não ajuda ninguém.
- */
-function LinkExportacao({
-    href,
-    desabilitado,
-    principal,
-    icone,
-    children
-}: {
-    href: string
-    desabilitado: boolean
-    principal?: boolean
-    icone: ReactNode
-    children: ReactNode
-}) {
-    const classes = cn(
-        'inline-flex h-11 items-center gap-2 rounded-lg px-4 text-base font-medium',
-        principal
-            ? 'bg-primary-600 text-primary-foreground hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600'
-            : 'border border-border text-foreground hover:bg-surface-muted',
-        desabilitado && 'pointer-events-none opacity-50'
-    )
-
-    if (desabilitado) {
-        return (
-            <span aria-disabled className={classes}>
-                {icone}
-                {children}
-            </span>
-        )
-    }
-
-    return (
-        <a href={href} download className={classes}>
-            {icone}
-            {children}
-        </a>
     )
 }
 

@@ -49,10 +49,10 @@ class Interrupcao extends Error {
 
 const MSG = {
     reautenticacao:
-        'Por segurança, ações da Danger Zone exigem um login feito há no máximo 15 minutos. Entre novamente para continuar.',
+        'Por segurança, ações da Zona de risco exigem um login feito há no máximo 15 minutos. Entre novamente para continuar.',
     confirmacao: 'O texto de confirmação não confere. Digite exatamente o texto pedido.',
     auditoria:
-        'A trilha de auditoria está indisponível. Ações da Danger Zone não são executadas sem auditoria — tente novamente em instantes.',
+        'A trilha de auditoria está indisponível. Ações da Zona de risco não são executadas sem auditoria — tente novamente em instantes.',
     dadosMudaram:
         'Os dados mudaram desde a prévia — alguém criou ou apagou registros nesse intervalo. Revise o novo impacto antes de confirmar.',
     modo: 'Escolha entre apagar em cascata e preservar os dependentes antes de executar.',

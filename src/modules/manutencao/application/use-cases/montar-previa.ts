@@ -63,7 +63,7 @@ export async function validarPedido(
     leitor: LeitorEsquema
 ): Promise<DomainError | null> {
     if (!tabelaDoCatalogo(pedido.tabela) || !catalogo.tabelas.some((t) => t.nome === pedido.tabela)) {
-        return new DomainError('tabela_desconhecida', 'Esta tabela não pode ser manipulada pela Danger Zone.')
+        return new DomainError('tabela_desconhecida', 'Esta tabela não pode ser manipulada pela Zona de risco.')
     }
 
     const { tabelasBloqueadas } = conferirCatalogo(catalogo, await leitor.fksFisicas())
@@ -74,7 +74,7 @@ export async function validarPedido(
     if (vinculos.size > 0) {
         return new DomainError(
             'catalogo_divergente',
-            'Há vínculos entre tabelas ainda não classificados na Danger Zone. A ação fica indisponível até o catálogo ser atualizado.',
+            'Há vínculos entre tabelas ainda não classificados na Zona de risco. A ação fica indisponível até o catálogo ser atualizado.',
             { vinculos: [...vinculos] }
         )
     }
@@ -90,7 +90,7 @@ export async function validarPedido(
         if (protegida) {
             return new DomainError(
                 'registro_protegido',
-                'A seleção inclui um registro que a Danger Zone nunca apaga (sua conta ou um registro do sistema).'
+                'A seleção inclui um registro que a Zona de risco nunca apaga (sua conta ou um registro do sistema).'
             )
         }
     }
@@ -186,7 +186,7 @@ export async function montarPrevia(
 
     const preservados = (await sessao.protegidosNaRaiz(sementeDe(pedido), protecoes))
         .filter((p) => p.quantidade > 0)
-        .map((p) => ({ tabela: pedido.tabela, descricao: p.descricao, motivo: 'Nunca é apagado pela Danger Zone.' }))
+        .map((p) => ({ tabela: pedido.tabela, descricao: p.descricao, motivo: 'Nunca é apagado pela Zona de risco.' }))
 
     const amostras = []
     for (const no of arvore.filter((n) => n.apagar > 0)) {

@@ -58,7 +58,7 @@ export function Topbar({
 }: TopbarProps) {
     return (
         <header className="sticky top-0 z-30 flex shrink-0 items-center justify-between gap-2 border-b border-border bg-surface p-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2">
                 {/* Só abaixo de `lg`: em telas largas a navegação é a coluna. */}
                 {mostrarBotaoMenu && (
                     <span className="lg:hidden">
@@ -84,17 +84,18 @@ export function Topbar({
                 <Link
                     href="/"
                     className={cn(
-                        'flex min-h-11 items-center gap-2 rounded-lg px-2 text-lg font-semibold text-foreground lg:hidden',
+                        // Compacto abaixo de `sm`: em 360px o nome precisa caber em uma linha.
+                        'flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-base font-semibold whitespace-nowrap text-foreground sm:gap-2 sm:px-2 sm:text-lg lg:hidden',
                         ANEL_FOCO
                     )}
                 >
                     {/* `alt` vazio: o nome ao lado já é o texto do link. */}
-                    <Logo tamanho="sm" />
+                    <Logo tamanho="sm" className="max-[359px]:hidden" />
                     SOS Jaraguá
                 </Link>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2">
                 {notificacoes}
                 <ThemeToggle />
                 <div className="hidden items-center gap-2 sm:flex">

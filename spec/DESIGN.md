@@ -948,6 +948,9 @@ Actions falhadas. É experimental, então também merece decisão própria antes
 
 ## 21. Manutenção de Dados (Danger Zone)
 
+Na interface a área se chama **"Zona de risco"**; "Danger Zone" segue como nome técnico no código, na
+rota (`/admin/danger-zone`) e nesta documentação.
+
 Feature 026 (`specs/026-danger-zone-admin/`). Área `/admin/danger-zone`, só `administrador`, para
 **resetar tabelas** e **excluir registros selecionados**. Nenhuma edição de campo nem comando livre.
 
