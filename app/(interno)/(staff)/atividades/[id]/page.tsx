@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { buscarAtividadeDetalhada } from '@/src/modules/voluntariado/presentation/queries/atividades'
-import { listarVoluntariosAprovados } from '@/src/modules/voluntariado/presentation/queries/candidaturas'
+import { listarEscalaveis } from '@/src/modules/voluntariado/presentation/queries/escalaveis'
 import { listarHabilidades } from '@/src/modules/voluntariado/presentation/queries/lookups'
 import { PainelEscala } from './painel-escala'
 
@@ -32,12 +32,12 @@ async function Painel({ params }: Props) {
     const atividade = await buscarAtividadeDetalhada(id)
     if (!atividade) notFound()
 
-    const [voluntarios, habilidades] = await Promise.all([listarVoluntariosAprovados(), listarHabilidades()])
+    const [pessoas, habilidades] = await Promise.all([listarEscalaveis(), listarHabilidades()])
 
     return (
         <PainelEscala
             atividade={atividade}
-            voluntarios={voluntarios}
+            pessoas={pessoas}
             habilidades={habilidades}
             agora={new Date().toISOString()}
         />

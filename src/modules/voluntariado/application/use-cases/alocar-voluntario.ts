@@ -7,15 +7,18 @@ import {
     type Result,
     type UseCase
 } from '@/src/shared/kernel'
+import { ROLES_STAFF } from '@/src/shared/auth/roles'
 import { withAudit } from '@/src/modules/auditoria'
+import type { UsuarioRepository } from '@/src/modules/identidade/application/ports/usuario-repository'
 import type { NotificacaoService } from '@/src/modules/notificacoes/application/ports/notificacao-service'
+import { podeSeInscrever } from '../../domain/inscricao'
 import { avisoSemLembrete } from '../../domain/lembrete'
 import type { AtividadeRepository } from '../ports/atividade-repository'
 import type { VoluntarioRepository } from '../ports/voluntario-repository'
 
 export type EntradaAlocarVoluntario = {
     turnoId: string
-    voluntarioPerfilId: string
+    participanteUserId: string
     alocadoPor: string
     agora: Date
     /** A equipe viu o conflito de horário e decidiu escalar mesmo assim. */
@@ -23,10 +26,14 @@ export type EntradaAlocarVoluntario = {
 }
 
 /**
- * BR-VOL-05 — alocação de voluntário em um turno.
+ * BR-VOL-05 — alocação de uma pessoa em um turno.
  *
- * A unicidade `(turnoId, voluntarioPerfilId)` é garantida pelo índice do banco,
- * não por uma leitura prévia: duas alocações simultâneas do mesmo voluntário
+ * Quem pode ser escalado é quem poderia se inscrever sozinho: voluntário
+ * aprovado ou equipe interna, mesmo sem cadastro de voluntário — e com a conta
+ * ativa, porque conta desativada não entra para ver a escala.
+ *
+ * A unicidade `(turnoId, participanteUserId)` é garantida pelo índice do banco,
+ * não por uma leitura prévia: duas alocações simultâneas da mesma pessoa
  * passariam por qualquer checagem feita em memória.
  *
  * Vagas excedentes **não** bloqueiam: `turno.vagas` é a meta que o Kanban usa
@@ -40,12 +47,13 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
     constructor(
         private readonly atividades: AtividadeRepository,
         private readonly voluntarios: VoluntarioRepository,
+        private readonly usuarios: Pick<UsuarioRepository, 'buscarSituacao'>,
         private readonly notificacoes: NotificacaoService
     ) {}
 
     async executar({
         turnoId,
-        voluntarioPerfilId,
+        participanteUserId,
         alocadoPor,
         agora,
         aceitarConflito = false
@@ -67,23 +75,32 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
             return falha(new ValidacaoError('Este turno já terminou.'))
         }
 
-        const perfil = await this.voluntarios.buscarPorId(voluntarioPerfilId)
-        if (!perfil) return falha(new NaoEncontradoError('Voluntário não encontrado.'))
-        if (perfil.status !== 'aprovado') {
-            return falha(
-                new ValidacaoError('Somente voluntários aprovados podem ser alocados.', {
-                    campos: { voluntarioPerfilId: 'Candidatura ainda não aprovada.' }
-                })
-            )
+        const [conta, perfil] = await Promise.all([
+            this.usuarios.buscarSituacao(participanteUserId),
+            this.voluntarios.buscarPorUserId(participanteUserId)
+        ])
+        if (!conta) return falha(new NaoEncontradoError('Pessoa não encontrada.'))
+        if (!conta.ativo) return falha(new ValidacaoError('Esta conta está desativada.'))
+        if (
+            !podeSeInscrever({
+                equipeInterna: ROLES_STAFF.includes(conta.role),
+                statusPerfil: perfil?.status ?? null
+            })
+        ) {
+            return falha(new ValidacaoError('Somente voluntários aprovados e a equipe interna podem ser alocados.'))
         }
 
+        const aprovado = perfil?.status === 'aprovado' ? perfil : null
+        const nome = aprovado?.nomeCompleto ?? conta.nome
+        const voluntarioPerfilId = aprovado?.id ?? null
+
         if (!aceitarConflito) {
-            const [conflito] = await this.atividades.turnosSobrepostos({ participanteUserId: perfil.userId, turno })
+            const [conflito] = await this.atividades.turnosSobrepostos({ participanteUserId, turno })
             if (conflito) {
                 return falha(
                     new DomainError(
                         'conflito_horario',
-                        `${perfil.nomeCompleto} já está em "${conflito.titulo}", das ${formatarHora(conflito.inicio)} às ${formatarHora(conflito.fim)} de ${formatarData(conflito.inicio)}.`
+                        `${nome} já está em "${conflito.titulo}", das ${formatarHora(conflito.inicio)} às ${formatarHora(conflito.fim)} de ${formatarData(conflito.inicio)}.`
                     )
                 )
             }
@@ -100,7 +117,7 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
                         ? {
                               alocacaoId: resultado.alocacaoId,
                               turnoId,
-                              participanteUserId: perfil.userId,
+                              participanteUserId,
                               voluntarioPerfilId,
                               alocadoPor,
                               origem: 'gestao'
@@ -111,7 +128,7 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
             () =>
                 this.atividades.alocar({
                     turnoId,
-                    participanteUserId: perfil.userId,
+                    participanteUserId,
                     voluntarioPerfilId,
                     alocadoPor,
                     origem: 'gestao'
@@ -119,16 +136,12 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
         )
 
         if (!alocado) {
-            return falha(
-                new ValidacaoError('Este voluntário já está alocado neste turno.', {
-                    campos: { voluntarioPerfilId: 'Já alocado neste turno.' }
-                })
-            )
+            return falha(new ValidacaoError('Esta pessoa já está alocada neste turno.'))
         }
 
         await this.notificacoes.enviar({
             evento: 'atividade_atribuida',
-            destinatarioUserId: perfil.userId,
+            destinatarioUserId: participanteUserId,
             titulo: 'Nova atividade atribuída',
             mensagem: `Você foi escalado para "${atividade.titulo}" em ${atividade.local}, das ${formatarHora(turno.inicio)} às ${formatarHora(turno.fim)} de ${formatarData(turno.inicio)}.${avisoSemLembrete(turno.inicio, agora)}`,
             contexto: { atividadeId: atividade.id, turnoId, alocacaoId: alocado.alocacaoId }

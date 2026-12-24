@@ -14,10 +14,11 @@ import { KanbanCard } from '@/src/shared/ui/kanban/kanban-card'
 import { Select } from '@/src/shared/ui/select/select'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
 import { avisar } from '@/src/shared/ui/toast/toast'
+import { ROLES_STAFF, ROTULO_ROLE } from '@/src/shared/auth/roles'
 import { contemTermo } from '@/src/shared/busca/termo-busca'
 import { ROTULO_DISPONIBILIDADE } from '@/src/modules/voluntariado/domain/candidatura'
 import type { AtividadeDetalhada, TurnoDetalhado } from '@/src/modules/voluntariado/presentation/queries/atividades'
-import type { LinhaVoluntario } from '@/src/modules/voluntariado/presentation/queries/candidaturas'
+import type { PessoaEscalavel } from '@/src/modules/voluntariado/presentation/queries/escalaveis'
 import type { Lookup } from '@/src/modules/voluntariado/presentation/queries/lookups'
 import { alocarVoluntario, cancelarAlocacao } from '@/src/modules/voluntariado/presentation/actions/atividades'
 
@@ -32,12 +33,13 @@ import { alocarVoluntario, cancelarAlocacao } from '@/src/modules/voluntariado/p
 
 export function PainelEscala({
     atividade,
-    voluntarios,
+    pessoas,
     habilidades,
     agora
 }: {
     atividade: AtividadeDetalhada
-    voluntarios: LinhaVoluntario[]
+    /** Voluntários aprovados e equipe interna. */
+    pessoas: PessoaEscalavel[]
     habilidades: Lookup[]
     /** Instante do servidor (ISO) — ler o relógio aqui divergiria na hidratação. */
     agora: string
@@ -50,27 +52,25 @@ export function PainelEscala({
     const [conflito, setConflito] = useState<string | null>(null)
     const [aRemover, setARemover] = useState<{ alocacaoId: string; nome: string; turno: TurnoDetalhado } | null>(null)
 
-    // A seleção manual só lista voluntários com perfil; a equipe interna sem
-    // perfil (`voluntarioPerfilId` nulo) nunca aparece entre os disponíveis.
-    const jaAlocados = useMemo(
-        () => new Set(turnoAlvo?.alocados.flatMap((a) => (a.voluntarioPerfilId ? [a.voluntarioPerfilId] : [])) ?? []),
-        [turnoAlvo]
-    )
+    const jaAlocados = useMemo(() => new Set(turnoAlvo?.alocados.map((a) => a.participanteUserId)), [turnoAlvo])
 
     const [habilidade, setHabilidade] = useState<string | undefined>()
     const [termo, setTermo] = useState('')
 
-    const disponiveis = voluntarios.filter(
-        (v) => !jaAlocados.has(v.id) && (!habilidade || v.habilidades.includes(habilidade))
+    const disponiveis = pessoas.filter(
+        (p) => !jaAlocados.has(p.userId) && (!habilidade || p.habilidades.includes(habilidade))
     )
     // Depois da escolha o campo mostra o nome da pessoa: não é uma nova busca.
-    const nomeEscolhido = voluntarios.find((v) => v.id === selecionado[0])?.nomeCompleto
-    const encontrados =
-        termo === nomeEscolhido ? disponiveis : disponiveis.filter((v) => contemTermo(v.nomeCompleto, termo))
-    const opcoes = encontrados.slice(0, MAXIMO_OPCOES).map((v) => ({
-        value: v.id,
-        label: v.nomeCompleto,
-        descricao: [v.disponibilidade.map((d) => ROTULO_DISPONIBILIDADE[d]).join(', '), v.habilidades.join(', ')]
+    const nomeEscolhido = pessoas.find((p) => p.userId === selecionado[0])?.nome
+    const encontrados = termo === nomeEscolhido ? disponiveis : disponiveis.filter((p) => contemTermo(p.nome, termo))
+    const opcoes = encontrados.slice(0, MAXIMO_OPCOES).map((p) => ({
+        value: p.userId,
+        label: p.nome,
+        descricao: [
+            ROLES_STAFF.includes(p.role) && `Equipe: ${ROTULO_ROLE[p.role]}`,
+            p.disponibilidade.map((d) => ROTULO_DISPONIBILIDADE[d]).join(', '),
+            p.habilidades.join(', ')
+        ]
             .filter(Boolean)
             .join(' · ')
     }))
@@ -91,7 +91,7 @@ export function PainelEscala({
             const resultado = await alocarVoluntario({
                 atividadeId: atividade.id,
                 turnoId: turnoAlvo.id,
-                voluntarioPerfilId: selecionado[0],
+                participanteUserId: selecionado[0],
                 aceitarConflito: conflito !== null
             })
 
@@ -104,7 +104,7 @@ export function PainelEscala({
                 return
             }
 
-            avisar.sucesso('Voluntário alocado', 'A pessoa foi notificada do turno.')
+            avisar.sucesso('Pessoa alocada', 'Ela foi notificada do turno.')
             setTurnoAlvo(null)
             setSelecionado([])
             setConflito(null)
@@ -146,7 +146,7 @@ export function PainelEscala({
 
             {!podeAlocar && (
                 <Alert tom="warning" titulo="Atividade não está aberta">
-                    Reabra a atividade para voltar a alocar voluntários.
+                    Reabra a atividade para voltar a alocar pessoas.
                 </Alert>
             )}
 
@@ -172,7 +172,7 @@ export function PainelEscala({
                             // cards na tela, um nome genérico repetido não diz
                             // ao leitor de tela qual turno o botão afeta.
                             const terminado = new Date(t.fim).getTime() <= new Date(agora).getTime()
-                            const rotuloAlocar = `Alocar voluntário no turno de ${formatarData(t.inicio)}, ${formatarHora(t.inicio)} – ${formatarHora(t.fim)}`
+                            const rotuloAlocar = `Alocar pessoa no turno de ${formatarData(t.inicio)}, ${formatarHora(t.inicio)} – ${formatarHora(t.fim)}`
                             return (
                                 <KanbanCard
                                     key={t.id}
@@ -244,7 +244,7 @@ export function PainelEscala({
                                             </ul>
                                         ) : (
                                             <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                                                Nenhum voluntário escalado ainda.
+                                                Ninguém escalado ainda.
                                             </p>
                                         )
                                     }
@@ -258,7 +258,7 @@ export function PainelEscala({
             <Dialog
                 open={turnoAlvo !== null}
                 onOpenChange={(aberto) => !aberto && setTurnoAlvo(null)}
-                titulo="Alocar voluntário"
+                titulo="Alocar pessoa"
                 descricao={
                     turnoAlvo
                         ? `${formatarHora(turnoAlvo.inicio)} – ${formatarHora(turnoAlvo.fim)} · ${formatarData(turnoAlvo.inicio)}`
@@ -296,22 +296,24 @@ export function PainelEscala({
                         id="filtroHabilidade"
                         label="Habilidade"
                         placeholder="Todas as habilidades"
-                        // Por nome: é o que a linha do voluntário traz, e o nome é único.
+                        // Por nome: é o que a lista de pessoas traz, e o nome é único.
                         opcoes={habilidades.map((h) => ({ value: h.nome, label: h.nome }))}
                         value={habilidade ? [habilidade] : []}
                         onValueChange={filtrarPorHabilidade}
                     />
 
                     {disponiveis.length === 0 ? (
-                        <Alert tom="info" titulo="Nenhum voluntário disponível">
-                            Todos os voluntários aprovados com este filtro já estão neste turno.
+                        <Alert tom="info" titulo="Ninguém disponível">
+                            {habilidade
+                                ? 'Ninguém mais com esta habilidade pode ser alocado neste turno.'
+                                : 'Todos que podem ser alocados já estão neste turno.'}
                         </Alert>
                     ) : (
                         <Combobox
                             // Trocar o turno ou o filtro recomeça a busca do zero.
                             key={`${turnoAlvo?.id}-${habilidade ?? ''}`}
-                            id="voluntario"
-                            label="Voluntário"
+                            id="pessoa"
+                            label="Pessoa"
                             obrigatorio
                             placeholder="Digite o nome"
                             mensagemVazia="Ninguém encontrado com este nome."

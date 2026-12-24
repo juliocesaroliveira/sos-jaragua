@@ -7,6 +7,7 @@ import { erroAction, serializar, type ResultadoAction } from '@/src/shared/kerne
 import { instanteDeBrasilia } from '@/src/shared/fuso'
 import type { Role } from '@/src/shared/auth/roles'
 import { comAtorDaSessao, obterSessao } from '@/src/shared/auth/sessao'
+import { criarUsuarioRepository } from '@/src/modules/identidade/infrastructure/drizzle/usuario-repository'
 import { notificacaoService } from '@/src/modules/notificacoes/infrastructure'
 import { atividadeRepository } from '../../infrastructure/drizzle/atividade-repository'
 import { criarVoluntarioRepository } from '../../infrastructure/drizzle/voluntario-repository'
@@ -137,11 +138,12 @@ export async function alterarStatusAtividade(
 const esquemaAlocar = z.object({
     atividadeId: z.uuid(),
     turnoId: z.uuid(),
-    voluntarioPerfilId: z.uuid(),
+    /** `user.id` — texto, não uuid. */
+    participanteUserId: z.string().min(1),
     aceitarConflito: z.boolean().optional()
 })
 
-/** BR-VOL-05 — vincula um voluntário aprovado a um turno. */
+/** BR-VOL-05 — vincula um voluntário aprovado ou alguém da equipe interna a um turno. */
 export async function alocarVoluntario(
     entrada: z.infer<typeof esquemaAlocar>
 ): Promise<ResultadoAction<{ alocacaoId: string }>> {
@@ -151,11 +153,16 @@ export async function alocarVoluntario(
     const parse = esquemaAlocar.safeParse(entrada)
     if (!parse.success) return erroAction('validacao', 'Dados de alocação inválidos.')
 
-    const useCase = new AlocarVoluntarioUseCase(atividadeRepository, criarVoluntarioRepository(), notificacaoService)
+    const useCase = new AlocarVoluntarioUseCase(
+        atividadeRepository,
+        criarVoluntarioRepository(),
+        criarUsuarioRepository(),
+        notificacaoService
+    )
     const resultado = await comAtorDaSessao(ator, () =>
         useCase.executar({
             turnoId: parse.data.turnoId,
-            voluntarioPerfilId: parse.data.voluntarioPerfilId,
+            participanteUserId: parse.data.participanteUserId,
             alocadoPor: ator.userId,
             agora: new Date(),
             aceitarConflito: parse.data.aceitarConflito
