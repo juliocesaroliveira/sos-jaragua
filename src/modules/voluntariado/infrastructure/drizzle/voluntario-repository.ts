@@ -201,10 +201,7 @@ export function criarVoluntarioRepository(executor: Executor = db): VoluntarioRe
             // (FR-025). As passadas ficam intactas: são o registro operacional da
             // resposta a desastres que FR-024 manda preservar, e é isso que faz os
             // relatórios de períodos anteriores continuarem fechando.
-            const futuros = executor
-                .select({ id: turno.id })
-                .from(turno)
-                .where(gte(turno.inicio, new Date()))
+            const futuros = executor.select({ id: turno.id }).from(turno).where(gte(turno.inicio, new Date()))
 
             await executor
                 .update(alocacao)
@@ -254,17 +251,21 @@ export function criarVoluntarioRepository(executor: Executor = db): VoluntarioRe
         },
 
         async aprovar({ perfilId, aprovadoPor }) {
-            await executor
+            const linhas = await executor
                 .update(voluntarioPerfil)
                 .set({ status: 'aprovado', aprovadoPor, aprovadoEm: new Date(), motivoRejeicao: null })
-                .where(eq(voluntarioPerfil.id, perfilId))
+                .where(and(eq(voluntarioPerfil.id, perfilId), eq(voluntarioPerfil.status, 'pendente')))
+                .returning({ id: voluntarioPerfil.id })
+            return linhas.length > 0
         },
 
         async rejeitar({ perfilId, aprovadoPor, motivo }) {
-            await executor
+            const linhas = await executor
                 .update(voluntarioPerfil)
                 .set({ status: 'rejeitado', aprovadoPor, aprovadoEm: new Date(), motivoRejeicao: motivo })
-                .where(eq(voluntarioPerfil.id, perfilId))
+                .where(and(eq(voluntarioPerfil.id, perfilId), eq(voluntarioPerfil.status, 'pendente')))
+                .returning({ id: voluntarioPerfil.id })
+            return linhas.length > 0
         }
     }
 }

@@ -1,21 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { Trash2, X } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { Alert } from '@/src/shared/ui/alert/alert'
-import { Button } from '@/src/shared/ui/button/button'
-import { Dialog } from '@/src/shared/ui/dialog/dialog'
+import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { avisar } from '@/src/shared/ui/toast/toast'
 import { excluirHabilidade } from '@/src/modules/voluntariado/presentation/actions/habilidades'
 import type { LinhaHabilidade } from '@/src/modules/voluntariado/presentation/queries/habilidades'
 
 /**
  * Confirmação de exclusão de habilidade (017-gestao-habilidades, US4).
- *
- * Local à feature, montado sobre o `Dialog` compartilhado: é o primeiro caso
- * concreto de confirmação destrutiva no projeto, e generalizar a partir de uma
- * amostra só costuma fixar a abstração errada. Quando aparecer o segundo, a
- * extração para `src/shared/ui/` fica trivial e informada (research.md D7).
  *
  * Quando a habilidade tem vínculos, o diálogo abre **impeditivo**: explica o
  * motivo e desabilita a confirmação. Isso é antecipação da recusa do servidor
@@ -57,52 +51,31 @@ export function ExcluirHabilidadeDialog({ open, onOpenChange, onSucesso, habilid
     }
 
     return (
-        <Dialog
+        <ConfirmacaoDialog
             open={open}
             onOpenChange={onOpenChange}
             titulo="Excluir habilidade"
-            tamanho="sm"
-            acoes={
-                <>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        iconeInicio={<X className="size-4" />}
-                        onClick={() => onOpenChange(false)}
-                    >
-                        Cancelar
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="danger"
-                        iconeInicio={<Trash2 className="size-4" />}
-                        disabled={bloqueada}
-                        loading={excluindo}
-                        onClick={() => void confirmar()}
-                    >
-                        Excluir
-                    </Button>
-                </>
-            }
+            rotuloConfirmar="Excluir"
+            iconeConfirmar={<Trash2 className="size-4" />}
+            bloqueada={bloqueada}
+            carregando={excluindo}
+            onConfirmar={() => void confirmar()}
         >
-            <div className="flex flex-col gap-3">
-                <p className="text-base text-foreground">
-                    Excluir a habilidade <strong>&ldquo;{habilidade?.nome}&rdquo;</strong>? Esta ação não pode ser
-                    desfeita.
-                </p>
+            <p className="text-base text-foreground">
+                Excluir a habilidade <strong>&ldquo;{habilidade?.nome}&rdquo;</strong>? Esta ação não pode ser desfeita.
+            </p>
 
-                {bloqueada && (
-                    <Alert tom="warning" titulo="Esta habilidade está em uso">
-                        <p>
-                            {vinculados === 1
-                                ? '1 voluntário declara esta habilidade.'
-                                : `${vinculados} voluntários declaram esta habilidade.`}{' '}
-                            Renomeie-a ou remova os vínculos antes de excluir — nenhuma declaração de voluntário é
-                            apagada por esta tela.
-                        </p>
-                    </Alert>
-                )}
-            </div>
-        </Dialog>
+            {bloqueada && (
+                <Alert tom="warning" titulo="Esta habilidade está em uso">
+                    <p>
+                        {vinculados === 1
+                            ? '1 voluntário declara esta habilidade.'
+                            : `${vinculados} voluntários declaram esta habilidade.`}{' '}
+                        Renomeie-a ou remova os vínculos antes de excluir — nenhuma declaração de voluntário é apagada
+                        por esta tela.
+                    </p>
+                </Alert>
+            )}
+        </ConfirmacaoDialog>
     )
 }

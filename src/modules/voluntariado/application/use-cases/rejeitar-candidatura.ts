@@ -9,7 +9,11 @@ import {
 } from '@/src/shared/kernel'
 import { withAudit } from '@/src/modules/auditoria'
 import type { NotificacaoService } from '@/src/modules/notificacoes/application/ports/notificacao-service'
-import type { VoluntarioRepository } from '../ports/voluntario-repository'
+import {
+    CandidaturaJaDecididaError,
+    recusaSeJaDecidida,
+    type VoluntarioRepository
+} from '../ports/voluntario-repository'
 
 export type EntradaRejeitarCandidatura = {
     perfilId: string
@@ -46,13 +50,9 @@ export class RejeitarCandidaturaUseCase implements UseCase<EntradaRejeitarCandid
 
         const perfil = await this.voluntarios.buscarPorId(perfilId)
         if (!perfil) return falha(new NaoEncontradoError('Candidatura não encontrada.'))
-        // Duas pessoas podem ter a mesma candidatura aberta na fila: a segunda
-        // decisão não pode sobrepor a primeira nem avisar o candidato de novo.
-        if (perfil.status !== 'pendente') {
-            return falha(new ValidacaoError('Esta candidatura já foi decidida. Atualize a página.'))
-        }
+        if (perfil.status !== 'pendente') return falha(new CandidaturaJaDecididaError())
 
-        await withAudit(
+        const resultado = await withAudit(
             {
                 entidade: 'Voluntario',
                 acao: 'update',
@@ -63,8 +63,15 @@ export class RejeitarCandidaturaUseCase implements UseCase<EntradaRejeitarCandid
                     dadosNovos: { ...perfil, status: 'rejeitado', aprovadoPor, motivoRejeicao: motivoLimpo }
                 })
             },
-            () => this.voluntarios.rejeitar({ perfilId, aprovadoPor, motivo: motivoLimpo })
-        )
+            async () => {
+                // Lançar evita auditar uma decisão que não aconteceu.
+                if (!(await this.voluntarios.rejeitar({ perfilId, aprovadoPor, motivo: motivoLimpo }))) {
+                    throw new CandidaturaJaDecididaError()
+                }
+                return ok(perfilId)
+            }
+        ).catch(recusaSeJaDecidida)
+        if (!resultado.ok) return resultado
 
         const motivoPontuado = /[.!?…]$/.test(motivoLimpo) ? motivoLimpo : `${motivoLimpo}.`
         await this.notificacoes.enviar({

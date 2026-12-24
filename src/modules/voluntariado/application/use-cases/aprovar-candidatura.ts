@@ -1,7 +1,7 @@
 import { DomainError, NaoEncontradoError, falha, ok, type Result, type UseCase } from '@/src/shared/kernel'
 import { withAudit } from '@/src/modules/auditoria'
 import type { NotificacaoService } from '@/src/modules/notificacoes/application/ports/notificacao-service'
-import type { UnidadeDeTrabalho } from '../ports/voluntario-repository'
+import { CandidaturaJaDecididaError, recusaSeJaDecidida, type UnidadeDeTrabalho } from '../ports/voluntario-repository'
 
 export type EntradaAprovarCandidatura = {
     perfilId: string
@@ -40,52 +40,50 @@ export class AprovarCandidaturaUseCase implements UseCase<
     }: EntradaAprovarCandidatura): Promise<Result<SaidaAprovarCandidatura, DomainError>> {
         // BR-AUD-01: transição de status de `voluntario_perfil` é o evento de
         // auditoria mais sensível do módulo — muda a role de alguém.
+        const atual = await this.uow.executar(({ voluntarios }) => voluntarios.buscarPorId(perfilId))
+        if (!atual) return falha(new NaoEncontradoError('Candidatura não encontrada.'))
+        if (atual.status !== 'pendente') return falha(new CandidaturaJaDecididaError())
+
         const resultado = await withAudit(
             {
                 entidade: 'Voluntario',
                 acao: 'update',
                 tabela: 'voluntario_perfil',
-                dadosAnteriores: async () => {
-                    const perfil = await this.uow.executar(({ voluntarios }) => voluntarios.buscarPorId(perfilId))
-                    return perfil ? { ...perfil } : null
-                },
-                extrair: (perfil) => ({
+                dadosAnteriores: async () => ({ ...atual }),
+                extrair: () => ({
                     entidadeId: perfilId,
-                    dadosNovos: perfil ? { ...perfil, status: 'aprovado', aprovadoPor } : null
+                    dadosNovos: { ...atual, status: 'aprovado', aprovadoPor }
                 })
             },
             () =>
                 this.uow.executar(async ({ voluntarios, usuarios }) => {
-                    const perfil = await voluntarios.buscarPorId(perfilId)
-                    if (!perfil) return null
-
-                    await voluntarios.aprovar({ perfilId, aprovadoPor })
+                    // Lançar desfaz a transação e evita auditar uma decisão que
+                    // não aconteceu.
+                    if (!(await voluntarios.aprovar({ perfilId, aprovadoPor }))) throw new CandidaturaJaDecididaError()
 
                     // Só promove quem ainda é `usuario`: um Coordenador que também é
                     // voluntário não pode ser rebaixado pela aprovação.
-                    const roleAtual = await usuarios.buscarRole(perfil.userId)
+                    const roleAtual = await usuarios.buscarRole(atual.userId)
                     if (roleAtual === 'usuario') {
-                        await usuarios.atualizarRole(perfil.userId, 'voluntario')
+                        await usuarios.atualizarRole(atual.userId, 'voluntario')
                     }
-
-                    return perfil
+                    return ok(atual)
                 })
-        )
-
-        if (!resultado) return falha(new NaoEncontradoError('Candidatura não encontrada.'))
+        ).catch(recusaSeJaDecidida)
+        if (!resultado.ok) return resultado
 
         await this.notificacoes.enviar({
             evento: 'triagem_concluida',
-            destinatarioUserId: resultado.userId,
+            destinatarioUserId: atual.userId,
             titulo: 'Seu cadastro foi aprovado',
-            mensagem: `Olá, ${resultado.nomeCompleto}. Seu cadastro foi aprovado — você agora é um voluntário do SOS Jaraguá.`,
+            mensagem: `Olá, ${atual.nomeCompleto}. Seu cadastro foi aprovado — você agora é um voluntário do SOS Jaraguá.`,
             contexto: { voluntarioPerfilId: perfilId }
         })
 
         return ok({
             perfilId,
-            voluntarioUserId: resultado.userId,
-            nomeCompleto: resultado.nomeCompleto
+            voluntarioUserId: atual.userId,
+            nomeCompleto: atual.nomeCompleto
         })
     }
 }

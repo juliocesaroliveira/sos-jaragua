@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Controller } from 'react-hook-form'
+import { Controller, type DefaultValues } from 'react-hook-form'
 import { Check, RotateCcw } from 'lucide-react'
 import { z } from '@/src/shared/validacao/zod-ptbr'
 import {
@@ -95,10 +95,14 @@ const CAMPOS = Object.keys(esquemaBase.shape)
 
 type DadosFormulario = z.infer<typeof esquema>
 
-const VALORES_INICIAIS: DadosFormulario = {
+/**
+ * Categoria e unidade nascem vazias: com um padrão, item novo entrava como
+ * "Outros" / "Unidade" sem ninguém ter escolhido, e não há tela para corrigir.
+ */
+const VALORES_INICIAIS: DefaultValues<DadosFormulario> = {
     item: '',
-    categoria: 'outros',
-    unidadeMedida: 'unidade',
+    categoria: undefined,
+    unidadeMedida: undefined,
     condicao: 'novo',
     quantidade: '',
     perecivel: false,
@@ -121,13 +125,14 @@ export function EntradaForm({ limiarGlobal }: { limiarGlobal: number }) {
         setError,
         clearErrors,
         reset,
+        resetField,
         watch,
         formState: { errors, isSubmitting }
     } = useFormulario(esquema, { defaultValues: VALORES_INICIAIS })
 
     const nomeDigitado = watch('item')
     const perecivel = watch('perecivel')
-    const unidadeMedida = watch('unidadeMedida')
+    const unidadeMedida = watch('unidadeMedida') as UnidadeMedida | undefined
 
     /** Item novo = digitou um nome que não corresponde a nenhuma sugestão escolhida. */
     const ehItemNovo = itemSelecionado === null && nomeDigitado.trim().length > 0
@@ -207,7 +212,11 @@ export function EntradaForm({ limiarGlobal }: { limiarGlobal: number }) {
                                 setValue('unidadeMedida', escolhido.unidadeMedida)
                                 // O mínimo de item existente se muda pela tabela de estoque.
                                 setValue('estoqueMinimo', '')
-                                clearErrors('estoqueMinimo')
+                                clearErrors(['categoria', 'unidadeMedida', 'estoqueMinimo'])
+                            } else if (itemSelecionado) {
+                                // Virou outro item: a classificação do anterior não vale.
+                                resetField('categoria')
+                                resetField('unidadeMedida')
                             }
                         }}
                         erro={errors.item?.message}
@@ -234,7 +243,8 @@ export function EntradaForm({ limiarGlobal }: { limiarGlobal: number }) {
                             obrigatorio
                             disabled={itemSelecionado !== null}
                             opcoes={CATEGORIAS_ITEM.map((c) => ({ value: c, label: ROTULO_CATEGORIA_ITEM[c] }))}
-                            value={[field.value]}
+                            placeholder="Selecione a categoria"
+                            value={field.value ? [field.value] : []}
                             onValueChange={(v) => field.onChange(v[0] as CategoriaItem)}
                             erro={errors.categoria?.message}
                         />
@@ -251,7 +261,8 @@ export function EntradaForm({ limiarGlobal }: { limiarGlobal: number }) {
                             obrigatorio
                             disabled={itemSelecionado !== null}
                             opcoes={UNIDADES_MEDIDA.map((u) => ({ value: u, label: ROTULO_UNIDADE_MEDIDA[u] }))}
-                            value={[field.value]}
+                            placeholder="Selecione a unidade"
+                            value={field.value ? [field.value] : []}
                             onValueChange={(v) => field.onChange(v[0] as UnidadeMedida)}
                             erro={errors.unidadeMedida?.message}
                         />
@@ -260,8 +271,9 @@ export function EntradaForm({ limiarGlobal }: { limiarGlobal: number }) {
                 {/*
                   Só para item novo (feature 020, I1): o mínimo de um item
                   existente se muda pela tabela de estoque, não a cada entrada.
+                  Espera a unidade, que dá sentido ao número.
                 */}
-                {ehItemNovo && (
+                {ehItemNovo && unidadeMedida && (
                     <div className="sm:col-span-2">
                         <Controller
                             control={control}

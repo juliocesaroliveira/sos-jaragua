@@ -586,8 +586,9 @@ condicional que possa ser esquecido em um novo relatório).
   verificador do CPF, formato de e-mail/telefone.
 - Coordenador/Membro Defesa Civil aprova ou rejeita. Aprovação: `status = 'aprovado'` +
   troca de `user.role` de `usuario` para `voluntario`, **na mesma transação** Postgres +
-  notificação (§12) + auditoria best-effort (§13). Rejeição: só de candidatura ainda pendente, com
-  o motivo da equipe enviado na notificação `triagem_concluida`.
+  notificação (§12) + auditoria best-effort (§13). Rejeição: o motivo da equipe vai na notificação
+  `triagem_concluida`. As duas só valem para candidatura ainda `pendente`, condição verificada na
+  própria escrita: a segunda decisão recebe `candidatura_ja_decidida`.
 
 ### 10.2. Atividades e Turnos (BR-VOL-04, BR-VOL-05)
 
@@ -597,7 +598,8 @@ condicional que possa ser esquecido em um novo relatório).
   para permitir mensagens de erro específicas e futura flexibilização sem migration).
 - Alocação: Coordenador ou Membro da Defesa Civil seleciona voluntário (filtrável por
   `habilidade` via `voluntario_habilidade`) e cria `alocacao` vinculando a um `turno`. A gestão
-  pode exceder as vagas.
+  pode exceder as vagas. Turno terminado é recusado; conflito de horário volta como
+  `conflito_horario` e pode ser aceito pela equipe.
 - Inscrição própria (specs/018-inscricao-atividades): a pessoa se inscreve em
   `/voluntariado/atividades-abertas`. O participante da `alocacao` é o `user`
   (`participante_user_id`), não o perfil, porque a equipe interna se inscreve sem cadastro de

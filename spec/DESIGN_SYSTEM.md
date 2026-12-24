@@ -476,6 +476,8 @@ Campo de referência a um registro de outro cadastro (FK). `src/shared/ui/lookup
 
 - Ark UI `Dialog` — confirmações destrutivas (rejeitar candidatura, cancelar alocação),
   detalhe de candidatura na fila de triagem.
+- `ConfirmacaoDialog` (`src/shared/ui/confirmacao-dialog/`) — antes de toda ação sem volta ou que
+  avisa outras pessoas. O corpo diz o que vai acontecer; os botões são "Voltar" e o verbo da ação.
 - Ark UI `Dialog` variante tela-cheia em mobile (`Drawer` = mesmo primitivo `Dialog` com
   posicionamento lateral/inferior via CSS) — filtros de listagem em mobile, formulários
   longos que não cabem em modal centralizado.

@@ -7,6 +7,7 @@ import { z } from '@/src/shared/validacao/zod-ptbr'
 import { aplicarErrosDoServidor, quantidadePositiva, textoObrigatorio, useFormulario } from '@/src/shared/formulario'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Button } from '@/src/shared/ui/button/button'
+import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { Formulario } from '@/src/shared/ui/formulario/formulario'
 import { NumberInput } from '@/src/shared/ui/number-input/number-input'
 import { Select } from '@/src/shared/ui/select/select'
@@ -64,18 +65,32 @@ export function GestaoCrise({
     metricas: MetricaKitConfigurada[]
 }) {
     const [erro, setErro] = useState<string | null>(null)
+    /** Números já validados, à espera de conferência. */
+    const [pendente, setPendente] = useState<DadosCrise | null>(null)
+    const [enviando, setEnviando] = useState(false)
 
     const {
         control,
         handleSubmit,
         setError,
-        formState: { errors, isSubmitting }
+        formState: { errors }
     } = useFormulario(esquemaCrise, {
         defaultValues: {
             totalFamiliasAfetadas: vigente ? String(vigente.totalFamiliasAfetadas) : '',
             totalPessoasAfetadas: vigente ? String(vigente.totalPessoasAfetadas) : ''
         }
     })
+
+    async function confirmarCrise() {
+        if (!pendente) return
+        setEnviando(true)
+        try {
+            await salvarCrise(pendente)
+        } finally {
+            setEnviando(false)
+            setPendente(null)
+        }
+    }
 
     async function salvarCrise(dados: DadosCrise) {
         setErro(null)
@@ -100,7 +115,7 @@ export function GestaoCrise({
 
     return (
         <div className="flex flex-col gap-8">
-            <Formulario onSubmit={handleSubmit(salvarCrise)} className="flex max-w-2xl flex-col gap-4">
+            <Formulario onSubmit={handleSubmit(setPendente)} className="flex max-w-2xl flex-col gap-4">
                 <div className="flex flex-col gap-1">
                     <h2 className="text-2xl font-semibold tracking-tight text-foreground">Números oficiais</h2>
                     <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -148,7 +163,7 @@ export function GestaoCrise({
                 </div>
 
                 <div className="flex justify-end">
-                    <Button type="submit" iconeInicio={<Check className="size-4" />} loading={isSubmitting}>
+                    <Button type="submit" iconeInicio={<Check className="size-4" />}>
                         Atualizar números
                     </Button>
                 </div>
@@ -173,6 +188,38 @@ export function GestaoCrise({
                     </details>
                 )}
             </Formulario>
+
+            <ConfirmacaoDialog
+                open={pendente !== null}
+                onOpenChange={(aberto) => !aberto && setPendente(null)}
+                titulo="Conferir números"
+                rotuloConfirmar="Atualizar"
+                iconeConfirmar={<Check className="size-4" />}
+                destrutivo={false}
+                carregando={enviando}
+                onConfirmar={() => void confirmarCrise()}
+            >
+                {pendente && (
+                    <>
+                        <ul className="flex flex-col gap-1">
+                            <li>
+                                Famílias: {vigente ? `${formatarNumero(vigente.totalFamiliasAfetadas)} → ` : ''}
+                                <strong>{formatarNumero(pendente.totalFamiliasAfetadas)}</strong>
+                            </li>
+                            <li>
+                                Pessoas: {vigente ? `${formatarNumero(vigente.totalPessoasAfetadas)} → ` : ''}
+                                <strong>{formatarNumero(pendente.totalPessoasAfetadas)}</strong>
+                            </li>
+                        </ul>
+                        {Number(pendente.totalFamiliasAfetadas) > Number(pendente.totalPessoasAfetadas) && (
+                            <Alert tom="warning" titulo="Há mais famílias do que pessoas">
+                                Confira se os dois números não foram trocados.
+                            </Alert>
+                        )}
+                        <p>O painel e o cálculo de kits necessários passam a usar estes números.</p>
+                    </>
+                )}
+            </ConfirmacaoDialog>
 
             <MetricasKit kits={kits} metricas={metricas} />
         </div>
@@ -346,6 +393,10 @@ function LinhaMetrica({
             </Formulario>
         </li>
     )
+}
+
+function formatarNumero(valor: string | number) {
+    return Number(valor).toLocaleString('pt-BR')
 }
 
 const DATA_HORA = new Intl.DateTimeFormat('pt-BR', {
