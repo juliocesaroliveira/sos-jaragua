@@ -1,3 +1,4 @@
+import type { UnidadeMedida } from '@/src/modules/estoque/domain/item'
 import type { BaseDemanda, VariaveisCrise } from '../../domain/projecao'
 
 /** Ports do módulo de Logística/Inteligência (DESIGN.md §3, §11). */
@@ -38,7 +39,7 @@ export type KitParaProjecao = {
     kitId: string
     nome: string
     ativo: boolean
-    componentes: { itemId: string; nome: string; quantidadePorKit: number }[]
+    componentes: { itemId: string; nome: string; unidadeMedida: UnidadeMedida; quantidadePorKit: number }[]
 }
 
 export interface EstoqueQueryPort {

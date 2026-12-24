@@ -1,3 +1,5 @@
+import { arredondar } from '@/src/modules/estoque/domain/quantidade'
+
 /**
  * Projeção de demanda × capacidade (BR-INT-01, BR-INT-02, DESIGN.md §11).
  *
@@ -88,6 +90,28 @@ export function componenteGargalo(
     }
 
     return gargalo
+}
+
+/**
+ * Quanto falta de cada componente para montar os kits necessários, começando
+ * pelo que cobre menos kits — o primeiro é o gargalo.
+ *
+ * Lista todos, e não só o gargalo: repor um único item faria o próximo da
+ * receita segurar a montagem no lugar dele.
+ */
+export function faltasParaDemanda<T extends { itemId: string; quantidadePorKit: number }>(
+    componentes: readonly T[],
+    saldoPorItem: ReadonlyMap<string, number>,
+    necessarios: number
+): (T & { falta: number })[] {
+    return componentes
+        .map((c) => {
+            const saldo = saldoPorItem.get(c.itemId) ?? 0
+            return { componente: c, saldo, falta: arredondar(c.quantidadePorKit * necessarios - saldo) }
+        })
+        .filter((c) => c.falta > 0)
+        .sort((a, b) => a.saldo / a.componente.quantidadePorKit - b.saldo / b.componente.quantidadePorKit)
+        .map((c) => ({ ...c.componente, falta: c.falta }))
 }
 
 /**

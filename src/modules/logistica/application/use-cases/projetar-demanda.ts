@@ -1,6 +1,8 @@
+import type { UnidadeMedida } from '@/src/modules/estoque/domain/item'
 import {
     CRISE_ZERADA,
     componenteGargalo,
+    faltasParaDemanda,
     kitsNecessarios,
     kitsPossiveis,
     percentualAtendido,
@@ -15,6 +17,8 @@ import type {
     MetricaKitRepository
 } from '../ports/logistica-repository'
 
+export type FaltaDeItem = { itemId: string; nome: string; unidadeMedida: UnidadeMedida; falta: number }
+
 export type ProjecaoKit = {
     kitId: string
     nome: string
@@ -28,6 +32,8 @@ export type ProjecaoKit = {
     deficit: boolean
     /** Nome do componente que limita a capacidade, quando há receita. */
     gargalo: string | null
+    /** O que repor para cobrir a demanda, do mais ao menos crítico. Vazio sem déficit ou em kit inativo. */
+    faltas: FaltaDeItem[]
     temReceita: boolean
 }
 
@@ -92,6 +98,7 @@ export class ProjetarDemandaUseCase {
             const metrica = metricaPorKit.get(kit.kitId) ?? null
             const possiveis = kitsPossiveis(kit.componentes, saldos)
             const necessarios = metrica ? kitsNecessarios(metrica, crise) : 0
+            const deficit = temDeficit(necessarios, possiveis)
             const idGargalo = componenteGargalo(kit.componentes, saldos)
 
             return {
@@ -103,8 +110,14 @@ export class ProjetarDemandaUseCase {
                 necessarios,
                 possiveis,
                 percentualAtendido: percentualAtendido(necessarios, possiveis),
-                deficit: temDeficit(necessarios, possiveis),
+                deficit,
                 gargalo: idGargalo ? (nomePorItem.get(idGargalo) ?? null) : null,
+                faltas:
+                    deficit && kit.ativo
+                        ? faltasParaDemanda(kit.componentes, saldos, necessarios).map(
+                              ({ itemId, nome, unidadeMedida, falta }) => ({ itemId, nome, unidadeMedida, falta })
+                          )
+                        : [],
                 temReceita: kit.componentes.length > 0
             }
         })

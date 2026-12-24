@@ -1,6 +1,6 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { and, asc, desc, eq, gt, inArray, max, min, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, max, min, ne, sql } from 'drizzle-orm'
 import { db, ordemAlfabetica } from '@/src/shared/db/postgres'
 import { user } from '@/db/schema/identidade'
 import { alocacao, atividade, atividadeCategoria, turno, voluntarioPerfil } from '@/db/schema/voluntariado'
@@ -323,6 +323,24 @@ export async function listarMeusTurnosConfirmados(userId: string): Promise<MeuTu
         )
 
     return linhas.map((l) => ({ ...l, inicio: l.inicio.toISOString(), fim: l.fim.toISOString() }))
+}
+
+/** Turnos ainda não terminados em que a pessoa está escalada, sem os de atividade cancelada. */
+export async function contarMeusProximosTurnos(userId: string): Promise<number> {
+    const [linha] = await db
+        .select({ total: count() })
+        .from(alocacao)
+        .innerJoin(turno, eq(turno.id, alocacao.turnoId))
+        .innerJoin(atividade, eq(atividade.id, turno.atividadeId))
+        .where(
+            and(
+                eq(alocacao.participanteUserId, userId),
+                eq(alocacao.status, 'confirmado'),
+                ne(atividade.status, 'cancelada'),
+                gt(turno.fim, sql`now()`)
+            )
+        )
+    return linha?.total ?? 0
 }
 
 export type Elegibilidade = { elegivel: true } | { elegivel: false; motivo: string }
