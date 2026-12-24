@@ -14,6 +14,7 @@ export {
     chaveMovimentacoes,
     chaveHabilidades,
     chaveNotificacoes,
+    chaveHistoricoNotificacoes,
     chaveLookup,
     chaveRelatorio,
     RAIZ_LOOKUP,

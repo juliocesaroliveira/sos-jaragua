@@ -63,6 +63,14 @@ export function chaveNotificacoes() {
 }
 
 /**
+ * Página do histórico de notificações. Começa pela chave do sino de propósito:
+ * marcar como lida invalida `chaveNotificacoes()`, e isso atualiza os dois.
+ */
+export function chaveHistoricoNotificacoes(params: ParametrosPaginacao & { tipo?: string; situacao?: string }) {
+    return [...chaveNotificacoes(), 'historico', params] as const
+}
+
+/**
  * Prévia de um relatório da central (023-central-relatorios, research D5).
  *
  * Também não deriva de `CACHE_TAGS`: relatórios não são cacheados no servidor
