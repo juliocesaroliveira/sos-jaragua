@@ -644,8 +644,9 @@ linha travada antes dos saldos. Nada é apagado nem editado.
   mudou, só quem está em turno não terminado de atividade aberta. Salvar sem mudança não grava nem avisa.
 - Fragmentação em `turno`s de 4 horas — validada no **domínio** (não via `CHECK` de banco,
   para permitir mensagens de erro específicas e futura flexibilização sem migration).
-- Alocação: Coordenador ou Membro da Defesa Civil seleciona voluntário (filtrável por
-  `habilidade` via `voluntario_habilidade`) e cria `alocacao` vinculando a um `turno`. A gestão
+- Alocação: quem tem acesso à escala (Membro da Defesa Civil, Coordenador, Administrador)
+  seleciona um voluntário aprovado ou alguém da equipe interna, com conta ativa e mesmo sem
+  cadastro de voluntário (filtrável por `habilidade` via `voluntario_habilidade`), e cria `alocacao` vinculando a um `turno`. A gestão
   pode exceder as vagas. Turno terminado é recusado; conflito de horário volta como
   `conflito_horario` e pode ser aceito pela equipe.
 - Inscrição própria (specs/018-inscricao-atividades): a pessoa se inscreve em

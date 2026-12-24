@@ -20,7 +20,7 @@ import type { ApresentacaoCampo } from '@/src/shared/mascara'
  * emite as colunas sem prefixo de tabela e a correlação silenciosamente compara
  * as colunas erradas.
  */
-const HABILIDADES_DO_PERFIL = sql<string[]>`coalesce(
+export const HABILIDADES_DO_PERFIL = sql<string[]>`coalesce(
     array(
         select "habilidade"."nome"
         from "voluntario_habilidade"
@@ -260,10 +260,4 @@ async function buscarVoluntarios(
         })),
         totalCount: total?.total ?? 0
     }
-}
-
-/** Voluntários aprovados — origem da lista de alocação (BR-VOL-05). */
-export async function listarVoluntariosAprovados(): Promise<LinhaVoluntario[]> {
-    const { rows } = await listarVoluntarios({ page: 1, pageSize: 1000, status: 'aprovado' })
-    return rows
 }

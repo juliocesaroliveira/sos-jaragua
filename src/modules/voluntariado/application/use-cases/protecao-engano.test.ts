@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { Role } from '@/src/shared/auth/roles'
 import type { UsuarioRepository } from '@/src/modules/identidade/application/ports/usuario-repository'
 import type { NotificacaoService } from '@/src/modules/notificacoes/application/ports/notificacao-service'
 import type { AtividadeRepository } from '../ports/atividade-repository'
@@ -19,19 +20,31 @@ vi.mock('@/src/modules/auditoria', () => ({
 
 const h = (hora: number) => new Date(`2026-12-28T${String(hora).padStart(2, '0')}:00:00-03:00`)
 
-type Estado = { status?: StatusVoluntario; decisaoValeu?: boolean; conflitos?: unknown[] }
+type Estado = {
+    /** `null`: a conta não tem cadastro de voluntário. */
+    status?: StatusVoluntario | null
+    decisaoValeu?: boolean
+    conflitos?: unknown[]
+    conta?: { role?: Role; ativo?: boolean } | null
+}
 
-function montar({ status = 'pendente', decisaoValeu = true, conflitos = [] }: Estado = {}) {
+function montar({ status = 'pendente', decisaoValeu = true, conflitos = [], conta = {} }: Estado = {}) {
     auditoria.registros = 0
     const enviar = vi.fn(async () => {})
     const notificacoes = { enviar } as unknown as NotificacaoService
+    const perfil = status && { id: 'p1', userId: 'u1', nomeCompleto: 'Ana Souza', cpf: '', status }
     const voluntarios = {
-        buscarPorId: vi.fn(async () => ({ id: 'p1', userId: 'u1', nomeCompleto: 'Ana Souza', cpf: '', status })),
+        buscarPorId: vi.fn(async () => perfil),
+        buscarPorUserId: vi.fn(async () => perfil),
         aprovar: vi.fn(async () => decisaoValeu),
         rejeitar: vi.fn(async () => decisaoValeu)
     } as unknown as VoluntarioRepository
     const usuarios = {
         buscarRole: vi.fn(async () => 'usuario'),
+        buscarSituacao: vi.fn(
+            async () =>
+                conta && { nome: 'Ana (conta)', email: 'ana@exemplo.test', role: 'voluntario', ativo: true, ...conta }
+        ),
         atualizarRole: vi.fn(async () => {})
     } as unknown as UsuarioRepository
     const uow: UnidadeDeTrabalho = { executar: (fn) => fn({ voluntarios, usuarios }) }
@@ -91,9 +104,9 @@ describe('decisão de candidatura', () => {
 describe('escala manual', () => {
     const CONFLITO = { titulo: 'Triagem', inicio: h(10), fim: h(14) }
     const alocar = (m: Montagem, extra: { agora?: Date; aceitarConflito?: boolean } = {}) =>
-        new AlocarVoluntarioUseCase(m.atividades, m.voluntarios, m.notificacoes).executar({
+        new AlocarVoluntarioUseCase(m.atividades, m.voluntarios, m.usuarios, m.notificacoes).executar({
             turnoId: 't1',
-            voluntarioPerfilId: 'p1',
+            participanteUserId: 'u1',
             alocadoPor: 'c1',
             agora: h(7),
             ...extra
@@ -117,5 +130,37 @@ describe('escala manual', () => {
         expect((await alocar(m, { agora: h(11) })).ok).toBe(true)
         expect((await alocar(m, { agora: h(12), aceitarConflito: true })).ok).toBe(false)
         expect(m.alocar).toHaveBeenCalledOnce()
+    })
+
+    it('escala a equipe interna sem cadastro aprovado, pelo nome da conta e sem perfil', async () => {
+        for (const status of [null, 'pendente'] as const) {
+            const m = montar({ status, conta: { role: 'coordenador' }, conflitos: [CONFLITO] })
+            const recusa = await alocar(m)
+            expect(recusa.ok ? null : recusa.erro.message).toContain('Ana (conta) já está em')
+
+            expect((await alocar(m, { aceitarConflito: true })).ok).toBe(true)
+            expect(m.alocar).toHaveBeenCalledWith(
+                expect.objectContaining({ participanteUserId: 'u1', voluntarioPerfilId: null, origem: 'gestao' })
+            )
+            expect(m.enviar).toHaveBeenCalledWith(expect.objectContaining({ destinatarioUserId: 'u1' }))
+        }
+    })
+
+    it('quem tem cadastro aprovado entra com o perfil, mesmo sendo da equipe', async () => {
+        const m = montar({ status: 'aprovado', conta: { role: 'administrador' } })
+        expect((await alocar(m)).ok).toBe(true)
+        expect(m.alocar).toHaveBeenCalledWith(expect.objectContaining({ voluntarioPerfilId: 'p1' }))
+    })
+
+    it.each<[string, Estado]>([
+        ['conta comum sem cadastro', { status: null, conta: { role: 'usuario' } }],
+        ['candidatura pendente fora da equipe', { status: 'pendente', conta: { role: 'usuario' } }],
+        ['conta desativada', { status: 'aprovado', conta: { role: 'coordenador', ativo: false } }],
+        ['conta inexistente', { status: null, conta: null }]
+    ])('recusa %s, sem gravar nem avisar', async (_caso, estado) => {
+        const m = montar(estado)
+        expect((await alocar(m)).ok).toBe(false)
+        expect(m.alocar).not.toHaveBeenCalled()
+        expect(m.enviar).not.toHaveBeenCalled()
     })
 })
