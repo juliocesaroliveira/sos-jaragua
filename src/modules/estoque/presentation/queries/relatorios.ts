@@ -6,6 +6,7 @@ import { contemTexto } from '@/src/shared/db/postgres/busca'
 import { itensCriticos, limiarDoItem } from '../../domain/estoque-minimo'
 import { paraNumero } from '../../domain/quantidade'
 import type { CategoriaItem, CondicaoItem, TipoSaida, UnidadeMedida } from '../../domain/item'
+import { naoEhRegistroSistema } from './estoque'
 
 /**
  * Leituras de Estoque para a central de relatórios
@@ -74,7 +75,7 @@ export async function inventarioRelatorio(
         })
         .from(item)
         .leftJoin(saldoEstoque, eq(saldoEstoque.itemId, item.id))
-        .where(filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined)
+        .where(and(naoEhRegistroSistema, filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined))
         .orderBy(ordemAlfabetica(item.nome), asc(item.id))
 
     return linhas
@@ -322,7 +323,7 @@ export async function itensCriticosRelatorio(
         })
         .from(item)
         .leftJoin(saldoEstoque, eq(saldoEstoque.itemId, item.id))
-        .where(filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined)
+        .where(and(naoEhRegistroSistema, filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined))
 
     const comNumeros = linhas.map((l) => ({
         ...l,

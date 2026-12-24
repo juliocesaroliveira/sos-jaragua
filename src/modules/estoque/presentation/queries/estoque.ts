@@ -73,10 +73,12 @@ function abaixoDoMinimo(): SQL {
 
 /**
  * "Item removido" (026-danger-zone-admin, research D15) recebe as movimentações
- * de itens apagados pela Danger Zone. Aparece em relatórios — é a leitura certa
- * do histórico —, mas nunca como item escolhível nem na listagem de estoque.
+ * de itens apagados pela Danger Zone. Aparece nos relatórios de **movimentação**
+ * — é a leitura certa do histórico —, mas nunca como item escolhível nem onde se
+ * lê a posição atual do estoque: com saldo 0, viraria "item em falta" no
+ * relatório, na planilha de contingência e no aviso aos coordenadores.
  */
-const naoEhRegistroSistema = ne(item.id, REGISTROS_SISTEMA.item)
+export const naoEhRegistroSistema = ne(item.id, REGISTROS_SISTEMA.item)
 
 async function buscarEstoque(filtros: FiltrosEstoque): Promise<{ rows: ItemComSaldo[]; totalCount: number }> {
     const condicoes = [
@@ -360,6 +362,7 @@ export async function inventarioParaExportacao(): Promise<ItemComSaldo[]> {
         })
         .from(item)
         .leftJoin(saldoEstoque, eq(saldoEstoque.itemId, item.id))
+        .where(naoEhRegistroSistema)
         .orderBy(ordemAlfabetica(item.nome))
 
     return linhas.map(comNumeros) as ItemComSaldo[]
