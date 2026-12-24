@@ -324,6 +324,8 @@ apagada nem quando `user` é resetado em cascata.
 de usuários do `/admin`, listagem de estoque, filtros de relatório) passam a excluir os ids de
 `REGISTROS_SISTEMA`. Relatórios e históricos **continuam mostrando** "Usuário removido" / "Item
 removido" como autor ou item de movimentações preservadas — é a leitura correta do histórico.
+Onde se lê a **posição atual** do estoque (inventário, estoque crítico, planilha de contingência e
+alertas), "Item removido" fica de fora: com saldo 0, apareceria como item em falta.
 
 **Racional**: o registro padrão não pode ser escolhido para uma entrada nova nem editado pelo
 `/admin` (reativá-lo daria uma conta que agrega o histórico de várias pessoas).

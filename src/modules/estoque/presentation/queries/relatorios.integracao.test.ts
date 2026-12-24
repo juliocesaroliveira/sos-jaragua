@@ -5,7 +5,9 @@ import { db } from '@/src/shared/db/postgres'
 import { user } from '@/db/schema/identidade'
 import { descarte, entrada, item, kit, saida, saidaItem, saldoEstoque } from '@/db/schema/estoque'
 import { hojeEmSaoPaulo, intervaloUtc } from '@/src/modules/contingencia/domain/periodo'
+import { REGISTROS_SISTEMA } from '@/src/shared/kernel/registros-sistema'
 import type { CategoriaItem } from '../../domain/item'
+import { inventarioParaExportacao } from './estoque'
 import {
     contarDescartesNoPeriodo,
     contarEntradasNoPeriodo,
@@ -313,6 +315,25 @@ describe('itensCriticosRelatorio (R-05)', () => {
         const sabao = await criarItem('Sabao', { saldo: 0, estoqueMinimo: 5, categoria: 'limpeza' })
         const ids = (await itensCriticosRelatorio({ categoria: 'agua' }, 7)).map((l) => l.id)
         expect(ids).not.toContain(sabao.id)
+    })
+})
+
+describe('"Item removido" fora da posição atual do estoque (026, D15)', () => {
+    it('não entra no inventário, no estoque crítico nem na base da planilha e dos alertas', async () => {
+        const [existe] = await db
+            .select({ id: item.id })
+            .from(item)
+            .where(inArray(item.id, [REGISTROS_SISTEMA.item]))
+        expect(existe).toBeDefined()
+
+        const listas = await Promise.all([
+            inventarioRelatorio({}, 5),
+            inventarioRelatorio({ categoria: 'outros' }, 5),
+            itensCriticosRelatorio({}, 5),
+            itensCriticosRelatorio({ categoria: 'outros' }, 5),
+            inventarioParaExportacao()
+        ])
+        for (const lista of listas) expect(lista.map((l) => l.id)).not.toContain(REGISTROS_SISTEMA.item)
     })
 })
 
