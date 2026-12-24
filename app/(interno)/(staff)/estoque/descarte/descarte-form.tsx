@@ -48,7 +48,7 @@ const VALORES_INICIAIS: DadosFormulario = { itemId: '', quantidade: '', motivo: 
 
 export function DescarteForm() {
     const queryClient = useQueryClient()
-    /** Dados já validados, à espera de confirmação: a baixa não tem estorno. */
+    /** Dados já validados, à espera de confirmação: a baixa mexe no saldo na hora. */
     const [pendente, setPendente] = useState<DadosFormulario | null>(null)
     const [enviando, setEnviando] = useState(false)
     const [erroGeral, setErroGeral] = useState<string | null>(null)
@@ -223,7 +223,7 @@ export function DescarteForm() {
                             ? Restarão {formatarQuantidade(arredondar(selecionado.saldo - Number(pendente.quantidade)))}{' '}
                             {ABREVIACAO_UNIDADE[selecionado.unidadeMedida]} no estoque.
                         </p>
-                        <p>O descarte não pode ser desfeito.</p>
+                        <p>Se houver engano, dá para estornar em Movimentações.</p>
                     </>
                 )}
             </ConfirmacaoDialog>

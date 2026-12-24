@@ -45,6 +45,19 @@ export const tipoSaidaEnum = pgEnum('tipo_saida', ['avulso', 'kit'])
 /** Quantidades são decimais (kg/litro) — nunca inteiros. */
 const quantidade = () => numeric({ precision: 14, scale: 3 })
 
+/**
+ * Estorno (specs/027-estorno-estoque): a linha nunca é apagada nem alterada, só
+ * marcada. **Toda soma do ledger precisa ignorar `estornado_em` preenchido** —
+ * relatórios e o recálculo de saldo da Danger Zone. Os itens de uma saída seguem
+ * a marca da saída.
+ */
+const colunasEstorno = () => ({
+    estornadoEm: timestamp({ withTimezone: true }),
+    /** `NULL` também quando a conta de quem estornou foi excluída. */
+    estornadoPor: text().references(() => user.id, { onDelete: 'set null' }),
+    motivoEstorno: text()
+})
+
 // -- Item e saldo (DB_SCHEMA.md §6.1, §6.6) -----------------------------------
 
 export const item = pgTable(
@@ -146,13 +159,15 @@ export const entrada = pgTable(
         registradoPor: text()
             .notNull()
             .references(() => user.id),
-        criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow()
+        criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+        ...colunasEstorno()
     },
     (t) => [
         index('entrada_item_criado_idx').on(t.itemId, t.criadoEm),
         // Relatórios por período (023, research D12): o índice acima começa por
         // `item_id` e não serve a um filtro só por data.
-        index('entrada_criado_idx').on(t.criadoEm)
+        index('entrada_criado_idx').on(t.criadoEm),
+        check('entrada_estorno_completo', sql`(${t.estornadoEm} IS NULL) = (${t.motivoEstorno} IS NULL)`)
     ]
 )
 
@@ -168,9 +183,13 @@ export const saida = pgTable(
         registradoPor: text()
             .notNull()
             .references(() => user.id),
-        criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow()
+        criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+        ...colunasEstorno()
     },
-    (t) => [index('saida_criado_idx').on(t.criadoEm)]
+    (t) => [
+        index('saida_criado_idx').on(t.criadoEm),
+        check('saida_estorno_completo', sql`(${t.estornadoEm} IS NULL) = (${t.motivoEstorno} IS NULL)`)
+    ]
 )
 
 export const saidaItem = pgTable(
@@ -208,12 +227,14 @@ export const descarte = pgTable(
         registradoPor: text()
             .notNull()
             .references(() => user.id),
-        criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow()
+        criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+        ...colunasEstorno()
     },
     (t) => [
         index('descarte_item_criado_idx').on(t.itemId, t.criadoEm),
         // Relatório de descartes por período (023, research D12).
-        index('descarte_criado_idx').on(t.criadoEm)
+        index('descarte_criado_idx').on(t.criadoEm),
+        check('descarte_estorno_completo', sql`(${t.estornadoEm} IS NULL) = (${t.motivoEstorno} IS NULL)`)
     ]
 )
 

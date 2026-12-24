@@ -577,6 +577,18 @@ Tela e tabela dedicadas (`descarte`) — nunca uma flag em `saida`. Decrementa
 "itens entregues à população" por estar em tabela separada (não precisa de filtro
 condicional que possa ser esquecido em um novo relatório).
 
+### 9.5. Estorno (specs/027-estorno-estoque)
+
+Um lançamento errado é **estornado** em `/estoque/movimentacoes`: a linha ganha
+`estornadoEm`/`estornadoPor`/`motivoEstorno` e o saldo é devolvido na mesma transação, com a
+linha travada antes dos saldos. Nada é apagado nem editado.
+
+- Só o lançamento inteiro. Entrada é recusada quando deixaria o saldo negativo.
+- Estorna quem pode registrar aquele tipo (`podeEstornar`): descarte, só a coordenação.
+- **Toda soma do ledger filtra `estornado_em is null`**: relatórios
+  (`estoque/presentation/queries/relatorios.ts`) e o recálculo e a prévia de saldo da Danger
+  Zone (`executor-conjuntos.ts`). Consulta nova sobre essas tabelas precisa do mesmo filtro.
+
 ---
 
 ## 10. Módulo de Voluntariado — Fluxos

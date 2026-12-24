@@ -132,6 +132,7 @@ describe('INV-04 — matriz de visibilidade por perfil', () => {
             '/estoque',
             '/estoque/entrada',
             '/estoque/saida',
+            '/estoque/movimentacoes',
             '/relatorios',
             '/voluntariado/atividades-abertas',
             '/voluntariado/minhas-atividades'
@@ -148,6 +149,7 @@ describe('INV-04 — matriz de visibilidade por perfil', () => {
             '/estoque',
             '/estoque/entrada',
             '/estoque/saida',
+            '/estoque/movimentacoes',
             '/estoque/kits',
             '/estoque/descarte',
             '/convocacao',
@@ -169,6 +171,7 @@ describe('INV-04 — matriz de visibilidade por perfil', () => {
             '/estoque',
             '/estoque/entrada',
             '/estoque/saida',
+            '/estoque/movimentacoes',
             '/estoque/kits',
             '/estoque/descarte',
             '/convocacao',

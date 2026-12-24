@@ -6,6 +6,7 @@ import {
     ClipboardList,
     FileSpreadsheet,
     HandHeart,
+    History,
     House,
     LayoutDashboard,
     Megaphone,
@@ -31,6 +32,7 @@ import type { NomeIcone } from '../../auth/navegacao'
  * renderizar React (research.md D7).
  */
 export const ICONES: Readonly<Record<NomeIcone, LucideIcon>> = {
+    History,
     House,
     HandHeart,
     CalendarCheck,

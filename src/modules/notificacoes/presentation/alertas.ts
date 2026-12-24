@@ -26,7 +26,7 @@ import {
  */
 
 type AlertasDeEstoque = {
-    /** Saída e descarte reduzem saldo; mudanças em kits/crise não. */
+    /** Saída, descarte e estorno de entrada reduzem saldo; mudanças em kits/crise não. */
     estoqueCritico: boolean
 }
 

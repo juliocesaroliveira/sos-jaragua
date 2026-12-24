@@ -98,7 +98,8 @@ async function garantirRegistrosPadrao(ex: Executor): Promise<void> {
 }
 
 /**
- * Saldo = Σ entrada − Σ saída − Σ descarte, para os itens dados (research D10).
+ * Saldo = Σ entrada − Σ saída − Σ descarte, para os itens dados (research D10),
+ * sem os lançamentos estornados (027, FR-008).
  * Exportada à parte para o teste de invariância (T024).
  */
 export async function recalcularSaldosDeItens(ex: Executor, itemIds: readonly string[]): Promise<SaldoPrevisto[]> {
@@ -108,11 +109,12 @@ export async function recalcularSaldosDeItens(ex: Executor, itemIds: readonly st
         ex,
         sql`
         with soma as (
-            select item_id, sum(quantidade) as q from entrada where item_id::text in ${ids} group by item_id
+            select item_id, sum(quantidade) as q from entrada where estornado_em is null and item_id::text in ${ids} group by item_id
             union all
-            select item_id, -sum(quantidade) from saida_item where item_id::text in ${ids} group by item_id
+            select si.item_id, -sum(si.quantidade) from saida_item si join saida s on s.id = si.saida_id
+             where s.estornado_em is null and si.item_id::text in ${ids} group by si.item_id
             union all
-            select item_id, -sum(quantidade) from descarte where item_id::text in ${ids} group by item_id
+            select item_id, -sum(quantidade) from descarte where estornado_em is null and item_id::text in ${ids} group by item_id
         ), total as (
             select i.id as item_id, coalesce(sum(s.q), 0) as q
               from item i left join soma s on s.item_id = i.id
@@ -306,12 +308,14 @@ function criarSessao(ex: Executor, catalogo: Catalogo): SessaoConjuntos {
 
         async saldos() {
             const sentinela = REGISTROS_SISTEMA.item
-            const movimento = (nomeTabela: string, sinal: SQL) => {
+            const estornadaNaLinha = sql`m.estornado_em is not null`
+            // Estornado não pesa no saldo, mas o item continua listado na prévia.
+            const movimento = (nomeTabela: string, sinal: SQL, estornada: SQL = estornadaNaLinha) => {
                 const r = id(nomeRedirecionar({ filho: nomeTabela, coluna: 'item_id' }))
                 const a = id(nomeApagar(nomeTabela))
                 return sql`select case when m.id in (select k from ${r}) then ${sentinela}::uuid else m.item_id end as item_id,
                                   m.item_id as original,
-                                  ${sinal} * m.quantidade as q,
+                                  case when ${estornada} then 0 else ${sinal} * m.quantidade end as q,
                                   m.id in (select k from ${a}) as apagada,
                                   m.id in (select k from ${r}) as redirecionada
                              from ${id(nomeTabela)} m`
@@ -321,7 +325,7 @@ function criarSessao(ex: Executor, catalogo: Catalogo): SessaoConjuntos {
                 sql`
                 with mov as (
                     ${movimento('entrada', sql`1`)}
-                    union all ${movimento('saida_item', sql`-1`)}
+                    union all ${movimento('saida_item', sql`-1`, sql`exists (select 1 from saida s where s.id = m.saida_id and s.estornado_em is not null)`)}
                     union all ${movimento('descarte', sql`-1`)}
                 ), afetados as (
                     select original as item_id from mov where apagada or redirecionada

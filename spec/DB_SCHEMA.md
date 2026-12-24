@@ -298,12 +298,22 @@ relatórios de "itens entregues à população".
 | `registradoPor` | uuid, fk → `user.id` | Sim         |        |
 | `criadoEm`      | timestamptz          |             |        |
 
+**Estorno** (`entrada`, `saida` e `descarte`; migração 0014)
+
+| Campo           | Tipo                           | Regras                                                                  |
+| --------------- | ------------------------------ | ----------------------------------------------------------------------- |
+| `estornadoEm`   | timestamptz, nullable          | Preenchido = fora de toda soma. `check`: só existe junto com o motivo   |
+| `estornadoPor`  | text, fk → `user.id`, nullable | `on delete set null`: excluir a conta não desfaz o estorno              |
+| `motivoEstorno` | text, nullable                 | 5 a 300 caracteres (validado no `domain`)                               |
+
+Os itens de `saida_item` seguem a marca da `saida`.
+
 ### 6.6. `saldo_estoque` (read-model materializado)
 
 | Campo             | Tipo                     | Regras                                                                           |
 | ----------------- | ------------------------ | -------------------------------------------------------------------------------- |
 | `itemId`          | uuid, pk, fk → `item.id` | 1:1 com `item`                                                                   |
-| `quantidadeAtual` | numeric                  | Atualizado transacionalmente por `entrada` (+), `saida_item` (-), `descarte` (-) |
+| `quantidadeAtual` | numeric                  | Atualizado transacionalmente por `entrada` (+), `saida_item` (-), `descarte` (-); o estorno inverte o sinal |
 | `atualizadoEm`    | timestamptz              |                                                                                  |
 
 ---
