@@ -31,7 +31,7 @@ import { ambienteAtual } from '../ambiente'
  * Server Component (A-00.1).
  */
 
-const NAO_AUTORIZADO = 'Você não tem permissão para usar a Danger Zone.'
+const NAO_AUTORIZADO = 'Você não tem permissão para usar a Zona de risco.'
 
 type Autorizacao = { ator: SessaoAtor; recusa: null } | { ator: null; recusa: ResultadoAction<never> }
 

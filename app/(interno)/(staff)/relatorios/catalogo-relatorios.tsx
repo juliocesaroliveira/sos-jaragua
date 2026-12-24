@@ -10,13 +10,14 @@ import {
     type LucideIcon
 } from 'lucide-react'
 import { Alert } from '@/src/shared/ui/alert/alert'
+import { BotaoDownload } from '@/src/shared/ui/botao-download/botao-download'
 import { ANEL_FOCO, cn } from '@/src/shared/ui/cn'
 import type { IdGrupoRelatorio, SecaoCatalogo } from '@/src/modules/contingencia/domain/catalogo'
 
 /**
  * Catálogo da central (contracts/ui-central.md).
  *
- * Server Component: os cards são links — não há estado no cliente, e o
+ * Server Component: os cards são links — só o botão do pacote tem estado —, e o
  * catálogo já chega filtrado pelo perfil.
  */
 
@@ -83,7 +84,7 @@ export function CatalogoRelatorios({
     )
 }
 
-/** CON-02 — link simples, nunca cacheado (DESIGN.md §15). Texto e destino inalterados (FR-004). */
+/** CON-02 — nunca cacheado (DESIGN.md §15). Texto e destino inalterados (FR-004). */
 function PacoteContingencia() {
     return (
         <section className="flex flex-col gap-3 rounded-xl border border-warning-300 bg-warning-50 p-4 dark:border-warning-800 dark:bg-warning-950">
@@ -100,14 +101,9 @@ function PacoteContingencia() {
                 </div>
             </div>
             <div>
-                <a
-                    href="/api/contingencia/export"
-                    download
-                    className="inline-flex h-11 items-center gap-2 rounded-lg bg-warning-600 px-4 text-base font-medium text-white hover:bg-warning-700"
-                >
-                    <Download aria-hidden className="size-5" />
+                <BotaoDownload href="/api/contingencia/export" icone={<Download aria-hidden className="size-5" />}>
                     Gerar pacote de contingência
-                </a>
+                </BotaoDownload>
             </div>
         </section>
     )

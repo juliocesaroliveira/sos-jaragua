@@ -34,7 +34,7 @@ export function PainelDangerZone({ abaInicial }: { abaInicial: Aba }) {
     return (
         <>
             <Tabs
-                aria-label="Seções da Danger Zone"
+                aria-label="Seções da Zona de risco"
                 value={aba}
                 onValueChange={trocarAba}
                 abas={[

@@ -43,7 +43,7 @@ export class ListarRegistrosUseCase {
         const tabela = tabelaDoCatalogo(entrada.tabela)
         if (!tabela)
             return falha(
-                new DomainError('tabela_desconhecida', 'Esta tabela não pode ser consultada pela Danger Zone.')
+                new DomainError('tabela_desconhecida', 'Esta tabela não pode ser consultada pela Zona de risco.')
             )
 
         const permitidas = tabela.colunasExibidas.filter((c) => !tabela.colunasCredencial.includes(c))

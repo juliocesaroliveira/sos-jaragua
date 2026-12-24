@@ -6,7 +6,7 @@ import { cn } from '@/src/shared/ui/cn'
 import { PainelDangerZone } from './painel-danger-zone'
 
 export const metadata: Metadata = {
-    title: 'Danger Zone — SOS Jaraguá'
+    title: 'Zona de risco — SOS Jaraguá'
 }
 
 /**
@@ -48,7 +48,7 @@ export default async function DangerZonePage({ searchParams }: Props) {
 
             <header className="flex flex-col gap-1">
                 <h1 className="text-3xl font-bold tracking-tight text-danger-700 md:text-4xl dark:text-danger-400">
-                    Danger Zone
+                    Zona de risco
                 </h1>
                 <p className="text-base text-neutral-600 dark:text-neutral-400">
                     Reset de tabelas e exclusão de registros. Toda ação mostra antes o impacto completo, exige

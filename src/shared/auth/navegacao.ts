@@ -256,7 +256,7 @@ export const NAVEGACAO: readonly ItemNavegacao[] = [
     // Sem `atalho`: uma área que apaga dados não é "acesso rápido" (U-07).
     {
         href: '/admin/danger-zone',
-        rotulo: 'Danger Zone',
+        rotulo: 'Zona de risco',
         icone: 'ShieldAlert',
         grupo: 'administracao',
         roles: ['administrador'],
