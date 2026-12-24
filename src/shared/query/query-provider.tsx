@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react'
  * escopo de módulo seria compartilhado entre requisições no servidor, vazando
  * dados de um usuário para outro.
  *
- * Montado em `app/(interno)/layout.tsx`, não no layout raiz — `/login` não
+ * Montado em `app/_shell/shell-autenticado.tsx`, não no layout raiz — `/login` não
  * pagina nada e não deve pagar o bundle.
  */
 export function QueryProvider({ children }: { children: ReactNode }) {

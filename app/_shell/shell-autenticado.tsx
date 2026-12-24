@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { itensDeNavegacao } from '@/src/shared/auth/navegacao'
 import { ROTULO_ROLE } from '@/src/shared/auth/roles'
 import type { SessaoAtor } from '@/src/shared/auth/sessao'
+import { QueryProvider } from '@/src/shared/query'
 import { AppShell } from '@/src/shared/ui/shell/app-shell'
 import { lerEstadoNotificacoes } from '@/src/modules/notificacoes/presentation/queries/notificacoes'
 import { SinoNotificacoes } from '../(interno)/sino-notificacoes'
@@ -21,6 +22,9 @@ import { SinoNotificacoes } from '../(interno)/sino-notificacoes'
  * `obterSessao()`, que aceita `null` e muda a apresentação. Uma página de erro
  * que redireciona seria defeito, não proteção.
  *
+ * **Traz o `QueryProvider` consigo**: o sino depende dele, e um chamador que o
+ * esquecesse derrubaria a página inteira, como acontecia no 404.
+ *
  * Fica em `app/_shell/` e não no barrel do design system porque é `server-only`
  * e consulta o módulo de notificações — `src/shared/ui/index.ts` é importado
  * livremente por Client Components.
@@ -38,14 +42,16 @@ export async function ShellAutenticado({ ator, children }: { ator: SessaoAtor; c
     const estado = await lerEstadoNotificacoes(ator.userId)
 
     return (
-        <AppShell
-            nome={ator.nome}
-            // Filtrado no servidor: o cliente recebe só o que já pode ver.
-            itens={itensDeNavegacao(ator.role)}
-            rotuloRole={ROTULO_ROLE[ator.role]}
-            notificacoes={<SinoNotificacoes {...estado} />}
-        >
-            {children}
-        </AppShell>
+        <QueryProvider>
+            <AppShell
+                nome={ator.nome}
+                // Filtrado no servidor: o cliente recebe só o que já pode ver.
+                itens={itensDeNavegacao(ator.role)}
+                rotuloRole={ROTULO_ROLE[ator.role]}
+                notificacoes={<SinoNotificacoes {...estado} />}
+            >
+                {children}
+            </AppShell>
+        </QueryProvider>
     )
 }

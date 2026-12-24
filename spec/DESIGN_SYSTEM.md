@@ -273,6 +273,8 @@ focus-visible:ring-offset-2`.
   `VisibilityTrigger`, `Indicator`) — ver §4.2.2.
 - **NumberInput**: Ark UI `NumberInput` (partes `Root`, `Input`, `IncrementTrigger`,
   `DecrementTrigger`) — usado em quantidade de estoque (decimal, `min=0`).
+  Exibe pt-BR (`1.500`, `2,5`), mas entrega e recebe texto canônico (`1500`, `2.5`),
+  seguro para `Number()`.
 - **Estado de erro**: borda `danger-500` + `text-danger-600` abaixo do campo (mensagem
   de validação Zod), com `aria-invalid`/`aria-describedby`.
 - **Texto de apoio e erro** — ver §4.2.1.
