@@ -1,5 +1,10 @@
 import { withAudit, type Ator } from '@/src/modules/auditoria'
 import type { Role } from '@/src/shared/auth/roles'
+import {
+    UltimoAdministradorError,
+    garantirOutroAdministrador,
+    recusaSeUltimoAdministrador
+} from '@/src/modules/identidade/application/ultimo-administrador'
 import type { ImpactoExclusao, UnidadeDeTrabalho, VoluntarioRepository } from '../ports/voluntario-repository'
 
 /**
@@ -20,13 +25,19 @@ import type { ImpactoExclusao, UnidadeDeTrabalho, VoluntarioRepository } from '.
  * a linha de `user` permanece, apenas sem dado pessoal, e toda FK que a
  * referencia continua válida. Não existe estado em que o requisito possa ser
  * violado, então não há checagem a fazer — a decisão de D7 já o garante.
+ *
+ * ## Último administrador
+ *
+ * A eliminação desativa a conta. Quem é o único administrador ativo precisa
+ * passar o papel a outra conta antes: o pedido não é negado, é adiado até que
+ * alguém possa continuar administrando o sistema.
  */
 
 export type EntradaAnonimizacao = {
     titular: { userId: string; role: Role | undefined }
 }
 
-export type ResultadoAnonimizacao = { ok: true; jaAnonimizado: boolean }
+export type ResultadoAnonimizacao = { ok: true; jaAnonimizado: boolean } | { ok: false; erro: 'ultimo_administrador' }
 
 export class AnonimizarTitularUseCase {
     constructor(
@@ -48,7 +59,7 @@ export class AnonimizarTitularUseCase {
 
         const identificacao: Ator = { userId: titular.userId, role: titular.role ?? 'usuario' }
 
-        await withAudit(
+        const recusa = await withAudit(
             {
                 entidade: 'Voluntario',
                 acao: 'anonimizar',
@@ -71,11 +82,13 @@ export class AnonimizarTitularUseCase {
                 // Tudo em uma transação: perfil e conta não podem ficar em estados
                 // diferentes se algo falhar no meio.
                 this.uow.executar(async ({ voluntarios, usuarios }) => {
+                    await garantirOutroAdministrador(usuarios, titular.userId)
                     const perfil = await voluntarios.anonimizarPerfil(titular.userId)
                     await usuarios.anonimizarConta(titular.userId)
                     return { perfilId: perfil?.perfilId ?? null }
                 })
-        )
+        ).catch(recusaSeUltimoAdministrador)
+        if (recusa instanceof UltimoAdministradorError) return { ok: false, erro: 'ultimo_administrador' }
 
         return { ok: true, jaAnonimizado: false }
     }

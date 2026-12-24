@@ -1,9 +1,10 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, RotateCcw } from 'lucide-react'
+import { Pencil, Plus, RotateCcw, UserCheck, UserX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Alert } from '@/src/shared/ui/alert/alert'
+import { Badge } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
 import { CampoBusca } from '@/src/shared/ui/campo-busca/campo-busca'
 import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
@@ -13,6 +14,7 @@ import { RAIZ_USUARIOS, chaveUsuarios, useListagemPaginada } from '@/src/shared/
 import { ROTULO_ROLE } from '@/src/shared/auth/roles'
 import { listarUsuariosAction } from '@/src/modules/identidade/presentation/actions/usuarios'
 import type { LinhaUsuario } from '@/src/modules/identidade/presentation/queries/usuarios'
+import { AcessoContaDialog } from './acesso-conta-dialog'
 import { UsuarioFormDialog } from './usuario-form-dialog'
 
 /**
@@ -24,11 +26,13 @@ import { UsuarioFormDialog } from './usuario-form-dialog'
  * hidratada do Server Component, as seguintes não recarregam a rota. Página e
  * tamanho continuam vivendo na URL, então a visão segue compartilhável.
  */
-export function TabelaUsuarios({ busca }: { busca?: string }) {
+export function TabelaUsuarios({ busca, usuarioAtualId }: { busca?: string; usuarioAtualId: string }) {
     const queryClient = useQueryClient()
     const [dialogoAberto, setDialogoAberto] = useState(false)
     // `null` = modo cadastro; uma linha = modo edição, pré-preenchido (E-04).
     const [usuarioEditando, setUsuarioEditando] = useState<LinhaUsuario | null>(null)
+
+    const [alterandoAcesso, setAlterandoAcesso] = useState<LinhaUsuario | null>(null)
 
     const { rows, carregando, atualizando, erro, refetch, paginacao, navegar } = useListagemPaginada<
         LinhaUsuario,
@@ -38,6 +42,15 @@ export function TabelaUsuarios({ busca }: { busca?: string }) {
         buscar: listarUsuariosAction,
         filtros: { busca }
     })
+
+    // A Server Action de escrita já invalidou a tag no servidor, e o `updateTag`
+    // devolve na mesma resposta o render da página atual — cuja hidratação
+    // atualiza a lista visível. Aqui só marcamos as **outras** páginas em cache
+    // como velhas, sem refazer a consulta agora (`refetchType: 'none'`):
+    // refazê-la seria um segundo POST pelo mesmo dado.
+    function marcarListasComoVelhas() {
+        void queryClient.invalidateQueries({ queryKey: RAIZ_USUARIOS, refetchType: 'none' })
+    }
 
     function abrirCadastro() {
         setUsuarioEditando(null)
@@ -59,26 +72,59 @@ export function TabelaUsuarios({ busca }: { busca?: string }) {
                 cell: ({ row }) => ROTULO_ROLE[row.original.role]
             },
             {
+                id: 'acesso',
+                header: 'Acesso',
+                cell: ({ row }) =>
+                    row.original.anonimizada ? (
+                        <Badge cor="neutral">Dados excluídos</Badge>
+                    ) : (
+                        <Badge cor={row.original.ativo ? 'success' : 'neutral'}>
+                            {row.original.ativo ? 'Ativo' : 'Desativado'}
+                        </Badge>
+                    )
+            },
+            {
                 id: 'acoes',
                 header: 'Ações',
                 cell: ({ row }) => {
                     // Nomear o registro (FR-015): numa tabela de dezenas de
                     // linhas, "Editar" sozinho não diz **qual** conta será
                     // editada. Mesmo rótulo para o nome acessível e a dica.
-                    const rotulo = `Editar ${row.original.nome}`
+                    const conta = row.original
+                    const rotulo = `Editar ${conta.nome}`
+                    const rotuloAcesso = `${conta.ativo ? 'Desativar' : 'Reativar'} ${conta.nome}`
                     return (
-                        <Tooltip conteudo={rotulo}>
-                            <IconButton
-                                aria-label={rotulo}
-                                icone={<Pencil aria-hidden className="size-5" />}
-                                onClick={() => abrirEdicao(row.original)}
-                            />
-                        </Tooltip>
+                        <div className="flex gap-1">
+                            <Tooltip conteudo={rotulo}>
+                                <IconButton
+                                    aria-label={rotulo}
+                                    icone={<Pencil aria-hidden className="size-5" />}
+                                    onClick={() => abrirEdicao(conta)}
+                                />
+                            </Tooltip>
+                            {/* Ninguém desativa a si mesmo, e dados excluídos não voltam:
+                            nos dois casos o servidor recusaria. */}
+                            {conta.id !== usuarioAtualId && !conta.anonimizada && (
+                                <Tooltip conteudo={rotuloAcesso}>
+                                    <IconButton
+                                        aria-label={rotuloAcesso}
+                                        icone={
+                                            conta.ativo ? (
+                                                <UserX aria-hidden className="size-5" />
+                                            ) : (
+                                                <UserCheck aria-hidden className="size-5" />
+                                            )
+                                        }
+                                        onClick={() => setAlterandoAcesso(conta)}
+                                    />
+                                </Tooltip>
+                            )}
+                        </div>
                     )
                 }
             }
         ],
-        []
+        [usuarioAtualId]
     )
 
     return (
@@ -127,15 +173,13 @@ export function TabelaUsuarios({ busca }: { busca?: string }) {
                 open={dialogoAberto}
                 onOpenChange={setDialogoAberto}
                 usuario={usuarioEditando ?? undefined}
-                onSucesso={() => {
-                    // A Server Action de escrita já invalidou a tag no servidor,
-                    // e o `updateTag` devolve na mesma resposta o render da
-                    // página atual — cuja hidratação atualiza a lista visível.
-                    // Aqui só marcamos as **outras** páginas em cache como
-                    // velhas, sem refazer a consulta agora (`refetchType:
-                    // 'none'`): refazê-la seria um segundo POST pelo mesmo dado.
-                    void queryClient.invalidateQueries({ queryKey: RAIZ_USUARIOS, refetchType: 'none' })
-                }}
+                onSucesso={marcarListasComoVelhas}
+            />
+
+            <AcessoContaDialog
+                conta={alterandoAcesso}
+                onFechar={() => setAlterandoAcesso(null)}
+                onSucesso={marcarListasComoVelhas}
             />
         </div>
     )

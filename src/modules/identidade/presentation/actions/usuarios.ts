@@ -8,11 +8,12 @@ import { normalizarPaginacao, type PaginaDe } from '@/src/shared/paginacao/esque
 import { ROLES } from '@/src/shared/auth/roles'
 import { comAtorDaSessao, obterSessao } from '@/src/shared/auth/sessao'
 import { autenticacaoService } from '../../infrastructure/better-auth/autenticacao-service'
-import { criarUsuarioRepository } from '../../infrastructure/drizzle/usuario-repository'
+import { criarUsuarioRepository, transacaoUsuarios } from '../../infrastructure/drizzle/usuario-repository'
 import { termoDeBusca } from '@/src/shared/busca/termo-busca'
 import { listarUsuarios, type LinhaUsuario } from '../queries/usuarios'
 import { CriarUsuarioUseCase } from '../../application/use-cases/criar-usuario'
 import { EditarUsuarioUseCase } from '../../application/use-cases/editar-usuario'
+import { AlterarAcessoContaUseCase } from '../../application/use-cases/alterar-acesso-conta'
 
 /**
  * Server Actions de Gestão de Usuários (006-user-management-page) —
@@ -81,7 +82,7 @@ export async function editarUsuario(entrada: unknown): Promise<ResultadoAction<{
     const parse = esquemaEditar.safeParse(entrada)
     if (!parse.success) return erroAction('validacao', 'Dados de edição inválidos.')
 
-    const useCase = new EditarUsuarioUseCase(criarUsuarioRepository(), autenticacaoService)
+    const useCase = new EditarUsuarioUseCase(criarUsuarioRepository(), autenticacaoService, transacaoUsuarios)
     const resultado = await comAtorDaSessao(ator, () =>
         useCase.executar({
             ...parse.data,
@@ -95,6 +96,31 @@ export async function editarUsuario(entrada: unknown): Promise<ResultadoAction<{
     if (resultado.ok) {
         updateTag(CACHE_TAGS.identidadeListagem)
         revalidateTag(CACHE_TAGS.identidadeListagem, PERFIL_REVALIDACAO)
+    }
+
+    return serializar(resultado)
+}
+
+const esquemaAcesso = z.object({ id: z.string().min(1), ativo: z.boolean() })
+
+/** Desativa ou reativa o acesso de uma conta. */
+export async function alterarAcessoConta(entrada: unknown): Promise<ResultadoAction<{ id: string }>> {
+    const ator = await obterSessao()
+    if (!ator || ator.role !== 'administrador') {
+        return erroAction('nao_autorizado', 'Você não tem permissão para alterar o acesso de contas.')
+    }
+
+    const parse = esquemaAcesso.safeParse(entrada)
+    if (!parse.success) return erroAction('validacao', 'Não foi possível processar a solicitação.')
+
+    const useCase = new AlterarAcessoContaUseCase(criarUsuarioRepository(), transacaoUsuarios, autenticacaoService)
+    const resultado = await comAtorDaSessao(ator, () => useCase.executar({ ...parse.data, atorUserId: ator.userId }))
+
+    if (resultado.ok) {
+        updateTag(CACHE_TAGS.identidadeListagem)
+        revalidateTag(CACHE_TAGS.identidadeListagem, PERFIL_REVALIDACAO)
+        // A lista de voluntários para escalar só traz contas ativas.
+        updateTag(CACHE_TAGS.voluntariadoListagem)
     }
 
     return serializar(resultado)

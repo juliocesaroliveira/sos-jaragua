@@ -34,7 +34,9 @@ const MENSAGENS: Record<string, string> = {
     ilegivel: 'Não foi possível ler este dado.',
     nao_encontrado: 'Dado não disponível.',
     nao_autenticado: 'Sua sessão expirou. Entre novamente.',
-    entrada_invalida: 'Não foi possível processar a solicitação.'
+    entrada_invalida: 'Não foi possível processar a solicitação.',
+    ultimo_administrador:
+        'Você é o único administrador ativo. Dê o papel de administrador a outra conta e depois volte aqui para excluir seus dados.'
 }
 
 export async function revelarDadoSensivel(entrada: unknown): Promise<RespostaRevelacao> {
@@ -81,11 +83,13 @@ export async function excluirMeusDados(entrada: unknown): Promise<RespostaExclus
 
     const caso = new AnonimizarTitularUseCase(unidadeDeTrabalho, criarVoluntarioRepository())
     const r = await caso.executar({ titular: { userId: ator.userId, role: ator.role } })
+    if (!r.ok) return { ok: false, erro: MENSAGENS[r.erro]! }
 
     // As telas que mostram dados deste titular precisam deixar de mostrá-los
     // imediatamente (FR-022) — por isso `updateTag`, não `revalidateTag`.
     updateTag(CACHE_TAGS.voluntariadoPendentes)
     updateTag(CACHE_TAGS.voluntariadoListagem)
+    updateTag(CACHE_TAGS.identidadeListagem)
 
     return { ok: true, jaAnonimizado: r.jaAnonimizado }
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { ArrowLeft, LogIn, LockOpen } from 'lucide-react'
@@ -7,7 +8,13 @@ import { z } from '@/src/shared/validacao/zod-ptbr'
 import { email, senha, useFormulario } from '@/src/shared/formulario'
 import { signIn } from '@/src/shared/auth/client'
 import type { ProvedorSocial } from '@/src/shared/auth/provedores-sociais'
-import { destinoPosLogin } from '@/src/shared/auth/rotas'
+import {
+    CODIGO_CONTA_DESATIVADA,
+    MENSAGEM_CONTA_DESATIVADA,
+    MENSAGEM_SEM_RESPOSTA,
+    mensagemErroLogin
+} from '@/src/shared/auth/mensagens-login'
+import { ROTA_PUBLICA, ROTA_RECUPERAR_SENHA, destinoPosLogin } from '@/src/shared/auth/rotas'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Button } from '@/src/shared/ui/button/button'
 import { cn } from '@/src/shared/ui/cn'
@@ -52,6 +59,7 @@ const NOME_PROVEDOR: Record<ProvedorSocial, string> = {
  * precisa ser explicado, não escondido.
  */
 const MENSAGEM_POR_ERRO_SOCIAL: Record<string, string> = {
+    [CODIGO_CONTA_DESATIVADA]: MENSAGEM_CONTA_DESATIVADA,
     account_not_linked:
         'Este e-mail já tem conta no sistema, criada com senha. Entre com e-mail e senha para continuar.',
     email_not_found:
@@ -76,6 +84,7 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
     // e `voluntario` direto para `/sem-permissao`.
     const destino = destinoPosLogin(params.get('redirecionar'))
     const expirouPorInatividade = params.get('motivo') === 'expirado'
+    const senhaRedefinida = params.get('motivo') === 'senha-redefinida'
 
     // Recusa do callback OAuth: chega como `?error=<código>` porque passamos
     // `errorCallbackURL` abaixo. Sem isso o better-auth redirecionaria para a
@@ -84,7 +93,7 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
     const erroSocial = codigoErroSocial ? (MENSAGEM_POR_ERRO_SOCIAL[codigoErroSocial] ?? ERRO_SOCIAL_GENERICO) : null
 
     const temProvedorSocial = provedores.length > 0
-    const [modo, setModo] = useState<ModoLogin>(temProvedorSocial ? 'opcoes' : 'credenciais')
+    const [modo, setModo] = useState<ModoLogin>(temProvedorSocial && !senhaRedefinida ? 'opcoes' : 'credenciais')
     const [erroServidor, setErroServidor] = useState<string | null>(null)
     const [carregandoSocial, setCarregandoSocial] = useState<'google' | 'facebook' | null>(null)
 
@@ -97,7 +106,11 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
 
     async function entrar(dados: DadosFormulario) {
         setErroServidor(null)
-        const { error } = await signIn.email({ email: dados.email, password: dados.senha })
+        const error = await signIn
+            .email({ email: dados.email, password: dados.senha })
+            .then((r) => r.error)
+            // Sem rede o cliente lança em vez de devolver o erro.
+            .catch(() => ({ status: 0, code: undefined }))
         if (error) {
             /*
               Erro **geral**, nunca fixado no campo de e-mail — e é uma decisão
@@ -107,7 +120,7 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
               um ataque de enumeração de contas. Genérica, ela não distingue os
               dois casos.
             */
-            setErroServidor('E-mail ou senha incorretos.')
+            setErroServidor(mensagemErroLogin(error))
             return
         }
         router.push(destino)
@@ -117,15 +130,20 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
     async function entrarComRedeSocial(provider: 'google' | 'facebook') {
         setErroServidor(null)
         setCarregandoSocial(provider)
-        const { error } = await signIn.social({
-            provider,
-            callbackURL: destino,
-            // Traz a recusa de volta para esta tela, em pt-BR, em vez de largar
-            // o usuário na página de erro padrão do better-auth (FR-005a).
-            errorCallbackURL: '/login'
-        })
+        // O destino vai junto na recusa, para o próximo acesso ainda chegar lá.
+        const retorno = `${ROTA_PUBLICA}?${new URLSearchParams({ redirecionar: destino })}`
+        const error = await signIn
+            .social({
+                provider,
+                callbackURL: destino,
+                // Traz a recusa de volta para esta tela, em pt-BR, em vez de largar
+                // o usuário na página de erro padrão do better-auth (FR-005a).
+                errorCallbackURL: retorno
+            })
+            .then((r) => r.error)
+            .catch(() => ({ status: 0 }))
         if (error) {
-            setErroServidor('Não foi possível iniciar o login. Tente novamente.')
+            setErroServidor(MENSAGEM_SEM_RESPOSTA)
             setCarregandoSocial(null)
         }
     }
@@ -148,6 +166,12 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
                 <Alert tom="warning" titulo="Sessão encerrada por inatividade">
                     Por segurança, sessões da Defesa Civil expiram após um período sem uso. Entre novamente para
                     continuar.
+                </Alert>
+            )}
+
+            {senhaRedefinida && !erroServidor && (
+                <Alert tom="success" titulo="Senha alterada">
+                    Entre com a nova senha.
                 </Alert>
             )}
 
@@ -279,6 +303,12 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
                         erro={errors.senha?.message}
                         {...register('senha')}
                     />
+                    <Link
+                        href={ROTA_RECUPERAR_SENHA}
+                        className="inline-flex min-h-11 items-center self-start text-sm font-medium text-foreground underline underline-offset-4"
+                    >
+                        Esqueci minha senha
+                    </Link>
                     <div className="flex flex-col gap-2 sm:flex-row">
                         {/* Sem provedor social não há tela de opções para voltar. */}
                         {temProvedorSocial && (

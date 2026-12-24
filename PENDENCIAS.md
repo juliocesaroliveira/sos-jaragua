@@ -59,6 +59,9 @@ Nada está quebrado: sem `RESEND_API_KEY`, o canal de e-mail degrada graciosamen
 notificação aparece no sino e `notificacao_envio` registra `canal='email', status='falhou'`
 para reconciliação. Mas hoje nenhum voluntário recebe e-mail.
 
+"Esqueci minha senha" também depende disto: sem `RESEND_API_KEY` **e** `RESEND_FROM`, a tela
+orienta a pessoa a pedir uma nova senha a um administrador, em vez de enviar o link.
+
 **Ação necessária:** [roteiro de produção, passo 4](spec/ROTEIRO_PRODUCAO.md#4-e-mail-transacional-resend).
 
 ---

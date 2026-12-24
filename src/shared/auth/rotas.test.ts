@@ -13,8 +13,10 @@ import { ROLES } from './roles'
 /** Classificação de rota — modelo deny-by-default (specs/001-unified-login-flow/contracts/routing-gate.md). */
 
 describe('ehRotaPublica', () => {
-    it('só /login é pública', () => {
-        expect(ehRotaPublica('/login')).toBe(true)
+    it('só o login e a recuperação de senha são públicos', () => {
+        for (const pathname of ['/login', '/login/recuperar-senha', '/login/redefinir-senha']) {
+            expect(ehRotaPublica(pathname), pathname).toBe(true)
+        }
     })
 
     it('rejeita toda outra rota, incluindo as que hoje eram públicas por omissão', () => {
@@ -26,6 +28,8 @@ describe('ehRotaPublica', () => {
             '/dashboard',
             '/estoque',
             '/login-falso',
+            '/login/outra',
+            '/login/redefinir-senha/x',
             '/loginx'
         ]) {
             expect(ehRotaPublica(pathname), pathname).toBe(false)

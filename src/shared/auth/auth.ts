@@ -1,5 +1,14 @@
+import { after } from 'next/server'
 import { betterAuth } from 'better-auth'
+import { APIError } from 'better-auth/api'
 import { RegistrarAutoCadastroUseCase } from '@/src/modules/identidade/application/use-cases/registrar-auto-cadastro'
+import {
+    EnviarRedefinicaoSenhaUseCase,
+    auditarSenhaRedefinida
+} from '@/src/modules/identidade/application/use-cases/redefinir-senha'
+import { criarUsuarioRepository } from '@/src/modules/identidade/infrastructure/drizzle/usuario-repository'
+import { emailConta } from '@/src/modules/identidade/infrastructure/email/email-conta'
+import { CODIGO_CONTA_DESATIVADA, MENSAGEM_CONTA_DESATIVADA } from './mensagens-login'
 import { opcoesAuth } from './opcoes'
 import { ROLE_PADRAO, ehRole } from './roles'
 
@@ -39,14 +48,55 @@ async function registrarAutoCadastro(usuario: Record<string, unknown>, contexto:
 
 /**
  * Instância better-auth completa (DESIGN.md §6.1): a configuração comum de
- * `opcoes.ts` mais o hook de auditoria do auto-cadastro. É a que atende
+ * `opcoes.ts` mais o que só interessa a quem **cria** conta e sessão: auditoria
+ * do auto-cadastro, recusa de conta desativada e redefinição de senha. Atende
  * `/api/auth/*` e as leituras autoritativas de `sessao.ts`; o `proxy.ts` usa
  * `auth-proxy.ts`, sem o hook.
  */
 export const auth = betterAuth({
     ...opcoesAuth,
 
+    emailAndPassword: {
+        ...opcoesAuth.emailAndPassword,
+        resetPasswordTokenExpiresIn: 60 * 60,
+        // Quem troca a senha porque alguém a descobriu precisa tirar esse alguém.
+        revokeSessionsOnPasswordReset: true,
+        // `after`: o envio acontece depois da resposta. Esperar por ele deixaria
+        // o pedido visivelmente mais lento quando a conta existe.
+        sendResetPassword: async ({ user, token }) => {
+            after(async () => {
+                try {
+                    await new EnviarRedefinicaoSenhaUseCase(criarUsuarioRepository(), emailConta).executar({
+                        userId: user.id,
+                        token
+                    })
+                } catch (erro) {
+                    console.error('[identidade] falha ao enviar a redefinição de senha', erro)
+                }
+            })
+        },
+        onPasswordReset: async ({ user }) => {
+            const { role } = user as { role?: unknown }
+            await auditarSenhaRedefinida({ userId: user.id, role: ehRole(role) ? role : ROLE_PADRAO })
+        }
+    },
+
     databaseHooks: {
+        session: {
+            create: {
+                // Vale para senha, Google e Facebook: todos passam por aqui. No
+                // login social o better-auth devolve o código em `?error=`.
+                before: async (sessao) => {
+                    const conta = await criarUsuarioRepository().buscarSituacao(sessao.userId)
+                    if (conta && !conta.ativo) {
+                        throw new APIError('FORBIDDEN', {
+                            code: CODIGO_CONTA_DESATIVADA,
+                            message: MENSAGEM_CONTA_DESATIVADA
+                        })
+                    }
+                }
+            }
+        },
         user: {
             create: {
                 // Auditoria do auto-cadastro (FR-009). Roda depois da criação,

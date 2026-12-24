@@ -261,6 +261,30 @@ mesmo com os `Set-Cookie` devolvidos por `resolverSessao()`.
 redefinição de senha) leva até 5 minutos para valer nas leituras que confiam no cookie. As
 linhas de `session` continuam sendo apagadas na hora.
 
+### 6.2.2. Conta desativada e último administrador
+
+`user.ativo = false` bloqueia o acesso sem apagar histórico. A tela `/admin` desativa e reativa
+(`AlterarAcessoContaUseCase`), e o bloqueio vale em três pontos: as sessões são apagadas na
+desativação, `databaseHooks.session.create.before` (`auth.ts`) recusa sessão nova por senha,
+Google ou Facebook, e `resolverSessao()` recusa a existente. Ninguém desativa a própria conta, e
+conta com dados eliminados pelo titular não é reativada.
+
+O último administrador ativo não pode ser rebaixado, desativado nem eliminar os próprios dados
+(`garantirOutroAdministrador`). A contagem trava as linhas (`FOR UPDATE`) na mesma transação da
+escrita, para que dois administradores não se desativem ao mesmo tempo.
+
+### 6.2.3. Redefinição de senha pelo próprio usuário
+
+`/login/recuperar-senha` pede o link e `/login/redefinir-senha?token=` cria a senha nova; as duas
+são públicas (`ehRotaPublica`). O token é do better-auth: vale 1 hora, uma única vez, e a troca
+encerra todas as sessões.
+
+- A resposta na tela é a mesma exista ou não a conta, e o envio ocorre depois dela (`after`).
+- Conta só de Google/Facebook recebe uma explicação **sem link**: o better-auth criaria uma senha
+  para ela. Conta desativada não recebe nada.
+- O link usa `BETTER_AUTH_URL`, nunca o host da requisição.
+- Sem `RESEND_API_KEY` e `RESEND_FROM`, a tela orienta a procurar um administrador.
+
 ### 6.3. Timeout de inatividade (staff)
 
 Requisito do NFR §3: sessões de Coordenador/Membro Defesa Civil devem encerrar

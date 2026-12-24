@@ -7,9 +7,15 @@ import type { Role } from './roles'
  */
 export const ROTA_PUBLICA = '/login'
 
-/** `true` somente para a rota pública de navegação (`ROTA_PUBLICA`). */
+/** Recuperação de senha: quem perdeu a senha não tem sessão para abrir estas telas. */
+export const ROTA_RECUPERAR_SENHA = '/login/recuperar-senha'
+export const ROTA_REDEFINIR_SENHA = '/login/redefinir-senha'
+
+const ROTAS_PUBLICAS: readonly string[] = [ROTA_PUBLICA, ROTA_RECUPERAR_SENHA, ROTA_REDEFINIR_SENHA]
+
+/** `true` para o login e as duas telas de recuperação de senha. Comparação exata. */
 export function ehRotaPublica(pathname: string): boolean {
-    return pathname === ROTA_PUBLICA
+    return ROTAS_PUBLICAS.includes(pathname)
 }
 
 /**
