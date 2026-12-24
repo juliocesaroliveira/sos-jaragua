@@ -7,6 +7,7 @@ import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge, type CorBadge } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
+import { plural } from '@/src/shared/texto/plural'
 import { cn } from '@/src/shared/ui/cn'
 import { historicoAction } from '@/src/modules/manutencao/presentation/actions/danger-zone'
 import type { SituacaoExecucao } from '@/src/modules/auditoria'
@@ -33,7 +34,6 @@ const dataHora = new Intl.DateTimeFormat('pt-BR', {
     timeStyle: 'medium',
     timeZone: 'America/Sao_Paulo'
 })
-const numero = new Intl.NumberFormat('pt-BR')
 
 /**
  * Histórico das ações (U-06, US3). Cada linha expande para as contagens por
@@ -94,8 +94,8 @@ export function Historico() {
                                         {e.ator} · {dataHora.format(new Date(e.inicio))}
                                     </span>
                                     <span className="tabular-nums text-neutral-600 dark:text-neutral-300">
-                                        {MODO[e.modo ?? ''] ?? e.modo} · {numero.format(apagados)} apagado(s)
-                                        {alterados > 0 && ` · ${numero.format(alterados)} alterado(s)`}
+                                        {MODO[e.modo ?? ''] ?? e.modo} · {plural(apagados, 'apagado', 'apagados')}
+                                        {alterados > 0 && ` · ${plural(alterados, 'alterado', 'alterados')}`}
                                         {e.situacao !== 'concluida' && ' (previsto)'}
                                     </span>
                                 </summary>
@@ -114,9 +114,9 @@ export function Historico() {
                                             <li key={tabela} className="flex justify-between gap-2">
                                                 <code>{tabela}</code>
                                                 <span className="tabular-nums">
-                                                    {numero.format(c.apagar)} apagado(s)
+                                                    {plural(c.apagar, 'apagado', 'apagados')}
                                                     {Object.entries(c.redirecionar).map(
-                                                        ([col, n]) => ` · ${col}: ${numero.format(n)} alterado(s)`
+                                                        ([col, n]) => ` · ${col}: ${plural(n, 'alterado', 'alterados')}`
                                                     )}
                                                 </span>
                                             </li>

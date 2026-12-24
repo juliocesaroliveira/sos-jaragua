@@ -3,10 +3,11 @@
 import { NumberInput as Ark } from '@ark-ui/react/number-input'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useState, type Ref } from 'react'
+import { flushSync } from 'react-dom'
 import { ANEL_FOCO, cn } from '../cn'
 import { Campo, bordaControle, idsCampo } from '../campo/campo'
 import { Tooltip } from '../tooltip/tooltip'
-import { paraCanonico, paraExibicao } from './valor-numerico'
+import { paraCanonico, paraExibicao, pontoDecimalParaVirgula } from './valor-numerico'
 
 /**
  * NumberInput sobre o primitivo Ark (DESIGN_SYSTEM.md §4.2). Usado nas
@@ -72,6 +73,16 @@ export function NumberInput({
         onValueChange?.(paraCanonico(novo))
     }
 
+    /**
+     * Antes de o Ark reler o texto (ao sair do campo, nas setas e nos botões),
+     * e não a cada tecla: `1.5` pode ser o começo de `1.500`. `flushSync` porque
+     * o Ark trata o mesmo evento logo em seguida e precisa do texto já trocado.
+     */
+    function ajustarPontoDecimal() {
+        const ajustado = casasDecimais > 0 ? pontoDecimalParaVirgula(texto) : texto
+        if (ajustado !== texto) flushSync(() => aoMudarTexto(ajustado))
+    }
+
     return (
         <Campo id={id} label={label} apoio={apoio} erro={erro} obrigatorio={obrigatorio}>
             <Ark.Root
@@ -103,6 +114,11 @@ export function NumberInput({
                 className="flex"
             >
                 <Ark.Control
+                    onBlurCapture={ajustarPontoDecimal}
+                    onPointerDownCapture={ajustarPontoDecimal}
+                    onKeyDownCapture={(evento) => {
+                        if (evento.key === 'ArrowUp' || evento.key === 'ArrowDown') ajustarPontoDecimal()
+                    }}
                     className={cn(
                         'flex h-11 w-full items-stretch overflow-hidden rounded-lg border bg-surface',
                         bordaControle(Boolean(erro)),

@@ -60,9 +60,12 @@ export class SubmeterCandidaturaUseCase implements UseCase<EntradaSubmeterCandid
 
         // O CPF é único por voluntário: se já pertence a **outra** conta, a
         // submissão é recusada em vez de sequestrar o perfil alheio.
-        const existente = await this.uow.executar(({ voluntarios }) => voluntarios.buscarPorCpf(candidatura.cpf))
+        const { doCpf, existente } = await this.uow.executar(async ({ voluntarios }) => ({
+            doCpf: await voluntarios.buscarPorCpf(candidatura.cpf),
+            existente: await voluntarios.buscarPorUserId(userId)
+        }))
 
-        if (existente && existente.userId !== userId) {
+        if (doCpf && doCpf.userId !== userId) {
             return falha(
                 new ValidacaoError('Este CPF já possui uma candidatura vinculada a outra conta.', {
                     campos: { cpf: 'CPF já cadastrado.' }
@@ -70,7 +73,8 @@ export class SubmeterCandidaturaUseCase implements UseCase<EntradaSubmeterCandid
             )
         }
 
-        // Uma candidatura já aprovada não volta para a fila por um reenvio.
+        // Uma candidatura já aprovada não volta para a fila por um reenvio. Busca
+        // pela conta, não pelo CPF: com outro CPF, o reenvio passaria direto.
         if (existente?.status === 'aprovado') {
             return falha(
                 new DomainError('candidatura_ja_aprovada', 'Sua candidatura já foi aprovada — não é preciso reenviar.')

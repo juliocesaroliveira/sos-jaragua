@@ -2,7 +2,8 @@
 
 import type { ColunaTabela } from '@/src/shared/ui/table/table'
 import type { FonteLookup, MotivoIndisponivel } from '@/src/shared/ui/lookup/tipos'
-import { ABREVIACAO_UNIDADE, ROTULO_CATEGORIA_ITEM, ROTULO_UNIDADE_MEDIDA } from '../../domain/item'
+import { plural } from '@/src/shared/texto/plural'
+import { comUnidade, ROTULO_CATEGORIA_ITEM, ROTULO_UNIDADE_MEDIDA } from '../../domain/item'
 import { formatarQuantidade } from '../../domain/quantidade'
 import {
     listarItensLookupAction,
@@ -23,7 +24,7 @@ import type { ItemComSaldo, KitLookup } from '../queries/estoque'
  */
 
 function saldoFormatado(i: ItemComSaldo): string {
-    return `${formatarQuantidade(i.saldo)} ${ABREVIACAO_UNIDADE[i.unidadeMedida]}`
+    return `${comUnidade(i.saldo, i.unidadeMedida)}`
 }
 
 const COLUNAS_ITENS: ColunaTabela<ItemComSaldo>[] = [
@@ -49,7 +50,8 @@ export const semSaldo: MotivoIndisponivel<ItemComSaldo> = (i) => (i.saldo <= 0 ?
 
 const COLUNAS_KITS: ColunaTabela<KitLookup>[] = [
     { accessorKey: 'nome', header: 'Kit' },
-    { id: 'componentes', header: 'Componentes', cell: ({ row }) => String(row.original.totalComponentes) }
+    { id: 'componentes', header: 'Componentes', cell: ({ row }) => String(row.original.totalComponentes) },
+    { id: 'possiveis', header: 'Possíveis agora', cell: ({ row }) => formatarQuantidade(row.original.possiveis) }
 ]
 
 export const fonteKits: FonteLookup<KitLookup> = {
@@ -58,7 +60,8 @@ export const fonteKits: FonteLookup<KitLookup> = {
     listar: listarKitsLookupAction,
     idDe: (k) => k.id,
     descricaoDe: (k) => k.nome,
-    detalheDe: (k) => (k.totalComponentes === 1 ? '1 componente' : `${k.totalComponentes} componentes`),
+    detalheDe: (k) =>
+        `${plural(k.totalComponentes, 'componente', 'componentes')} · ${plural(k.possiveis, 'kit possível', 'kits possíveis')}`,
     colunas: COLUNAS_KITS,
     tituloPesquisa: 'Pesquisar kit'
 }

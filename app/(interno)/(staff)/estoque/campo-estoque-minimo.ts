@@ -1,6 +1,6 @@
 import { z } from '@/src/shared/validacao/zod-ptbr'
 import { validarEstoqueMinimo } from '@/src/modules/estoque/domain/estoque-minimo'
-import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
+import { comUnidade, type UnidadeMedida } from '@/src/modules/estoque/domain/item'
 
 /**
  * Campo "Estoque mínimo" compartilhado pela edição na tabela de estoque e pelo
@@ -28,6 +28,6 @@ export function campoEstoqueMinimo() {
 }
 
 /** Texto de apoio, igual nos dois formulários. */
-export function apoioEstoqueMinimo(limiarGlobal: number, abreviacaoUnidade: string): string {
-    return `Deixe em branco para usar o padrão (${formatarQuantidade(limiarGlobal)} ${abreviacaoUnidade}). Use 0 para não receber alerta deste item.`
+export function apoioEstoqueMinimo(limiarGlobal: number, unidade: UnidadeMedida): string {
+    return `Deixe em branco para usar o padrão (${comUnidade(limiarGlobal, unidade)}). Use 0 para não receber alerta deste item.`
 }

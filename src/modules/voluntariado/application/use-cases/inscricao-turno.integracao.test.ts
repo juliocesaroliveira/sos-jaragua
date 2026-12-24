@@ -126,6 +126,17 @@ describe('inscreverComTrava (integração)', () => {
         expect(resultados.find((r) => !r.ok)).toMatchObject({ ok: false, motivo: 'conflito_horario' })
     })
 
+    it('turno de atividade cancelada não conta como conflito', async () => {
+        const [cancelado] = await criarAtividade([{ inicioH: 24, vagas: 5 }])
+        const [novo] = await criarAtividade([{ inicioH: 26, vagas: 5 }])
+        const pessoa = await criarUsuario()
+        expect((await inscrever(cancelado, pessoa)).ok).toBe(true)
+        expect(await inscrever(novo, pessoa)).toMatchObject({ ok: false, motivo: 'conflito_horario' })
+
+        await db.update(atividade).set({ status: 'cancelada' }).where(eq(atividade.id, criados.atividades[0]))
+        expect((await inscrever(novo, pessoa)).ok).toBe(true)
+    })
+
     it('turnos encostados da mesma pessoa são aceitos', async () => {
         const [primeiro, segundo] = await criarAtividade([
             { inicioH: 24, vagas: 5 },

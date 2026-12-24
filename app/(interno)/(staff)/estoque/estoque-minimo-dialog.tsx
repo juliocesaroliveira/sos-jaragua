@@ -10,8 +10,7 @@ import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { Formulario } from '@/src/shared/ui/formulario/formulario'
 import { NumberInput } from '@/src/shared/ui/number-input/number-input'
 import { avisar } from '@/src/shared/ui/toast/toast'
-import { ABREVIACAO_UNIDADE } from '@/src/modules/estoque/domain/item'
-import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
+import { ABREVIACAO_UNIDADE, comUnidade } from '@/src/modules/estoque/domain/item'
 import { definirEstoqueMinimo } from '@/src/modules/estoque/presentation/actions/estoque'
 import type { ItemComSaldo } from '@/src/modules/estoque/presentation/queries/estoque'
 import { apoioEstoqueMinimo, campoEstoqueMinimo, paraEstoqueMinimo } from './campo-estoque-minimo'
@@ -54,7 +53,6 @@ export function EstoqueMinimoDialog({ open, onOpenChange, onSucesso, item, limia
     }, [open, item, reset])
 
     if (!item) return null
-    const unidade = ABREVIACAO_UNIDADE[item.unidadeMedida]
 
     async function salvar(dados: DadosFormulario) {
         if (!item) return
@@ -74,10 +72,10 @@ export function EstoqueMinimoDialog({ open, onOpenChange, onSucesso, item, limia
         avisar.sucesso(
             'Estoque mínimo atualizado',
             estoqueMinimo === null
-                ? `${item.nome} passa a usar o padrão (${formatarQuantidade(limiarGlobal)} ${unidade}).`
+                ? `${item.nome} passa a usar o padrão (${comUnidade(limiarGlobal, item.unidadeMedida)}).`
                 : estoqueMinimo === 0
                   ? `${item.nome} não gera mais alerta de estoque crítico.`
-                  : `${item.nome}: alerta a partir de ${formatarQuantidade(estoqueMinimo)} ${unidade}.`
+                  : `${item.nome}: alerta a partir de ${comUnidade(estoqueMinimo, item.unidadeMedida)}.`
         )
         onOpenChange(false)
         onSucesso?.()
@@ -118,8 +116,8 @@ export function EstoqueMinimoDialog({ open, onOpenChange, onSucesso, item, limia
                         <NumberInput
                             ref={field.ref}
                             id="estoqueMinimo"
-                            label={`Estoque mínimo (${unidade})`}
-                            apoio={apoioEstoqueMinimo(limiarGlobal, unidade)}
+                            label={`Estoque mínimo (${ABREVIACAO_UNIDADE[item.unidadeMedida]})`}
+                            apoio={apoioEstoqueMinimo(limiarGlobal, item.unidadeMedida)}
                             min={0}
                             value={field.value ?? ''}
                             onValueChange={field.onChange}

@@ -1,7 +1,7 @@
 import { DomainError, ValidacaoError, falha, ok, type Result, type UseCase } from '@/src/shared/kernel'
 import { withAudit } from '@/src/modules/auditoria'
-import { ABREVIACAO_UNIDADE } from '../../domain/item'
-import { ehQuantidadePositiva, formatarQuantidade } from '../../domain/quantidade'
+import { comUnidade } from '../../domain/item'
+import { ehQuantidadePositiva } from '../../domain/quantidade'
 import type { DescarteRepository } from '../ports/estoque-repository'
 
 export type EntradaRegistrarDescarte = {
@@ -56,7 +56,7 @@ export class RegistrarDescarteUseCase implements UseCase<EntradaRegistrarDescart
                 new DomainError(
                     'descarte_bloqueado',
                     d
-                        ? `Descarte bloqueado. O saldo de ${d.nome} é de ${formatarQuantidade(d.disponivel)} ${ABREVIACAO_UNIDADE[d.unidadeMedida]}.`
+                        ? `Descarte bloqueado. O saldo de ${d.nome} é de ${comUnidade(d.disponivel, d.unidadeMedida)}.`
                         : 'Descarte bloqueado. Saldo insuficiente.',
                     { deficits: resultado.deficits }
                 )

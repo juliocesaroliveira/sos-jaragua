@@ -9,8 +9,7 @@ import {
     type FaltaDeItem,
     type Projecao
 } from '@/src/modules/logistica/application/use-cases/projetar-demanda'
-import { ABREVIACAO_UNIDADE } from '@/src/modules/estoque/domain/item'
-import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
+import { comUnidade } from '@/src/modules/estoque/domain/item'
 import { ROTULO_BASE_DEMANDA } from '@/src/modules/logistica/domain/projecao'
 
 /**
@@ -261,8 +260,7 @@ function LinkEntrada({ falta }: { falta: FaltaDeItem }) {
             <PackagePlus aria-hidden className="size-4 shrink-0" />
             <span>
                 <span className="sr-only">Registrar entrada de </span>
-                {falta.nome}: {falta.falta === 1 ? 'falta' : 'faltam'} {formatarQuantidade(falta.falta)}{' '}
-                {ABREVIACAO_UNIDADE[falta.unidadeMedida]}
+                {falta.nome}: {falta.falta === 1 ? 'falta' : 'faltam'} {comUnidade(falta.falta, falta.unidadeMedida)}
             </span>
         </Link>
     )

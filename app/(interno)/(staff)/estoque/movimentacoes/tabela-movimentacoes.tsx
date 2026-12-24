@@ -17,8 +17,7 @@ import { CampoBusca } from '@/src/shared/ui/campo-busca/campo-busca'
 import { Select } from '@/src/shared/ui/select/select'
 import { Table, type ColunaTabela } from '@/src/shared/ui/table/table'
 import { ROTULO_TIPO_MOVIMENTO, TIPOS_MOVIMENTO, type TipoMovimento } from '@/src/modules/estoque/domain/estorno'
-import { ABREVIACAO_UNIDADE } from '@/src/modules/estoque/domain/item'
-import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
+import { comUnidade } from '@/src/modules/estoque/domain/item'
 import { listarMovimentacoesAction } from '@/src/modules/estoque/presentation/actions/listagens'
 import type { Movimentacao, SituacaoMovimento } from '@/src/modules/estoque/presentation/queries/movimentacoes'
 import { EstornarDialog } from './estornar-dialog'
@@ -72,7 +71,7 @@ export function TabelaMovimentacoes({
                     <ul>
                         {m.itens.map((i, indice) => (
                             <li key={`${i.itemId}-${indice}`}>
-                                {i.nome}: {formatarQuantidade(i.quantidade)} {ABREVIACAO_UNIDADE[i.unidadeMedida]}
+                                {i.nome}: {comUnidade(i.quantidade, i.unidadeMedida)}
                             </li>
                         ))}
                     </ul>

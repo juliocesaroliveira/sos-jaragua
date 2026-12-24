@@ -178,6 +178,8 @@ export const atividadeRepository: AtividadeRepository = {
                     and(
                         eq(alocacao.participanteUserId, participanteUserId),
                         eq(alocacao.status, 'confirmado'),
+                        // Cancelar a atividade não cancela as alocações dela.
+                        ne(atividade.status, 'cancelada'),
                         ne(alocacao.turnoId, turnoId),
                         lt(turno.inicio, turnoTravado.fim),
                         gt(turno.fim, turnoTravado.inicio)

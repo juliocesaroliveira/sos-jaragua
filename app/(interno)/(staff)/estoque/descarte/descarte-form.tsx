@@ -15,8 +15,8 @@ import { Lookup } from '@/src/shared/ui/lookup/lookup'
 import { NumberInput } from '@/src/shared/ui/number-input/number-input'
 import { Textarea } from '@/src/shared/ui/textarea/textarea'
 import { avisar } from '@/src/shared/ui/toast/toast'
-import { ABREVIACAO_UNIDADE } from '@/src/modules/estoque/domain/item'
-import { arredondar, formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
+import { comUnidade } from '@/src/modules/estoque/domain/item'
+import { arredondar } from '@/src/modules/estoque/domain/quantidade'
 import type { ItemComSaldo } from '@/src/modules/estoque/presentation/queries/estoque'
 import { registrarDescarte } from '@/src/modules/estoque/presentation/actions/estoque'
 import { fonteItens, semSaldo } from '@/src/modules/estoque/presentation/lookups/fontes'
@@ -74,7 +74,7 @@ export function DescarteForm() {
                     ctx.addIssue({
                         code: 'custom',
                         path: ['quantidade'],
-                        message: `Saldo disponível: ${formatarQuantidade(item.saldo)} ${ABREVIACAO_UNIDADE[item.unidadeMedida]}.`
+                        message: `Saldo disponível: ${comUnidade(item.saldo, item.unidadeMedida)}.`
                     })
                 }
             }),
@@ -180,7 +180,7 @@ export function DescarteForm() {
                             onValueChange={field.onChange}
                             apoio={
                                 selecionado
-                                    ? `Saldo disponível: ${formatarQuantidade(selecionado.saldo)} ${ABREVIACAO_UNIDADE[selecionado.unidadeMedida]}.`
+                                    ? `Saldo disponível: ${comUnidade(selecionado.saldo, selecionado.unidadeMedida)}.`
                                     : undefined
                             }
                             erro={errors.quantidade?.message}
@@ -217,11 +217,14 @@ export function DescarteForm() {
                         <p>
                             Descartar{' '}
                             <strong>
-                                {formatarQuantidade(pendente.quantidade)}{' '}
-                                {ABREVIACAO_UNIDADE[selecionado.unidadeMedida]} de {selecionado.nome}
+                                {comUnidade(pendente.quantidade, selecionado.unidadeMedida)} de {selecionado.nome}
                             </strong>
-                            ? Restarão {formatarQuantidade(arredondar(selecionado.saldo - Number(pendente.quantidade)))}{' '}
-                            {ABREVIACAO_UNIDADE[selecionado.unidadeMedida]} no estoque.
+                            ? Restarão{' '}
+                            {comUnidade(
+                                arredondar(selecionado.saldo - Number(pendente.quantidade)),
+                                selecionado.unidadeMedida
+                            )}{' '}
+                            no estoque.
                         </p>
                         <p>Se houver engano, dá para estornar em Movimentações.</p>
                     </>

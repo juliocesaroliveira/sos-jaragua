@@ -1,8 +1,7 @@
 import { DomainError, falha, ok, type Result, type UseCase } from '@/src/shared/kernel'
 import { withAudit } from '@/src/modules/auditoria'
 import { ROTULO_TIPO_MOVIMENTO, validarMotivoEstorno, type TipoMovimento } from '../../domain/estorno'
-import { ABREVIACAO_UNIDADE } from '../../domain/item'
-import { formatarQuantidade } from '../../domain/quantidade'
+import { comUnidade } from '../../domain/item'
 import type { EstornoRepository } from '../ports/estoque-repository'
 
 export type EntradaEstornarMovimento = {
@@ -56,11 +55,10 @@ export class EstornarMovimentoUseCase implements UseCase<EntradaEstornarMoviment
 
         if ('deficits' in resultado) {
             const d = resultado.deficits[0]
-            const unidade = ABREVIACAO_UNIDADE[d.unidadeMedida]
             return falha(
                 new DomainError(
                     'estorno_bloqueado',
-                    `${ROTULO_TIPO_MOVIMENTO[entrada.tipo]} de ${formatarQuantidade(d.necessario)} ${unidade}, mas o saldo de ${d.nome} é de ${formatarQuantidade(d.disponivel)} ${unidade}: parte já saiu. Estorne antes a saída ou o descarte correspondente.`,
+                    `${ROTULO_TIPO_MOVIMENTO[entrada.tipo]} de ${comUnidade(d.necessario, d.unidadeMedida)}, mas o saldo de ${d.nome} é de ${comUnidade(d.disponivel, d.unidadeMedida)}: parte já saiu. Estorne antes a saída ou o descarte correspondente.`,
                     { deficits: resultado.deficits }
                 )
             )
