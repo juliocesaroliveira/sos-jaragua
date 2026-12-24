@@ -49,6 +49,7 @@ O **SOS Jaraguá** é uma plataforma web para gestão de crises pela Defesa Civi
 - **BR-VOL-01:** Submissões caem em uma tabela de "Cadastros Pendentes".
 - **BR-VOL-02:** O Coordenador/Membro Defesa Civil pode visualizar os detalhes e clicar em "Aprovar" ou "Rejeitar".
 - **BR-VOL-03:** Ao aprovar, o `role` (perfil) do usuário muda automaticamente de `User` para `Voluntario`. O sistema dispara notificação de aprovação.
+- **BR-VOL-03a (Atualização do cadastro):** O voluntário atualiza telefone, CEP, bairro, profissão, veículo, disponibilidade, habilidades e restrições de saúde em "Minha conta", sem nova triagem. Nome, CPF e data de nascimento não mudam por ali.
 
 #### 3.3. Gestão de Atividades e Escalas
 

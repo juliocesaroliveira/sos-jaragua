@@ -269,6 +269,8 @@ focus-visible:ring-offset-2`.
 
 - **Input/Textarea**: elemento nativo estilizado (Ark UI não tem primitivo de texto
   simples). `h-11`, `rounded-lg`, borda `border`, foco com anel `primary`.
+- **InputMascarado**: `Input` que formata durante a digitação (CPF, telefone, CEP). Recebe `mascara`,
+  uma função pura de `identidade/domain/mascaras.ts`, e preserva a posição do cursor.
 - **Password**: Ark UI `PasswordInput` (partes `Root`, `Control`, `Input`,
   `VisibilityTrigger`, `Indicator`) — ver §4.2.2.
 - **NumberInput**: Ark UI `NumberInput` (partes `Root`, `Input`, `IncrementTrigger`,

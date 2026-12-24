@@ -20,6 +20,7 @@ import { avisar } from '@/src/shared/ui/toast/toast'
 import { DURACAO_TURNO_HORAS } from '@/src/modules/voluntariado/domain/turno'
 import type { LinhaAtividade } from '@/src/modules/voluntariado/presentation/queries/atividades'
 import type { Lookup } from '@/src/modules/voluntariado/presentation/queries/lookups'
+import { EditarAtividadeDialog } from './editar-atividade-dialog'
 import { alterarStatusAtividade, criarAtividade } from '@/src/modules/voluntariado/presentation/actions/atividades'
 
 /**
@@ -69,6 +70,7 @@ export function GestaoAtividades({
 }) {
     const [emAndamento, iniciarTransicao] = useTransition()
     const [criando, setCriando] = useState(false)
+    const [editando, setEditando] = useState<LinhaAtividade | null>(null)
     /** Mudança de status que avisa as pessoas escaladas, à espera de confirmação. */
     const [aConfirmar, setAConfirmar] = useState<{
         atividade: LinhaAtividade
@@ -208,6 +210,11 @@ export function GestaoAtividades({
                                             }
                                             itens={[
                                                 {
+                                                    value: 'editar',
+                                                    label: 'Editar',
+                                                    onSelect: () => setEditando(a)
+                                                },
+                                                {
                                                     value: 'encerrar',
                                                     label: 'Encerrar',
                                                     disabled: a.status !== 'aberta',
@@ -239,6 +246,8 @@ export function GestaoAtividades({
                     })}
                 </ul>
             )}
+
+            <EditarAtividadeDialog atividade={editando} categorias={categorias} onFechar={() => setEditando(null)} />
 
             <ConfirmacaoDialog
                 open={aConfirmar !== null}

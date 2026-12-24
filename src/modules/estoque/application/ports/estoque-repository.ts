@@ -20,12 +20,19 @@ export type Item = {
     aguardandoPrimeiraEntrada: boolean
 }
 
+export type DadosItem = Pick<Item, 'nome' | 'categoria' | 'unidadeMedida'>
+
 /** Item com o dado necessário para compor a mensagem de déficit (BR-EST-04). */
 export type ItemComSaldo = Item & { saldo: number }
 
 export interface ItemRepository {
     buscarPorId(id: string): Promise<Item | null>
-    criar(dados: { nome: string; categoria: CategoriaItem; unidadeMedida: UnidadeMedida }): Promise<Item>
+    criar(dados: DadosItem): Promise<Item>
+    /**
+     * Corrige nome, categoria e unidade. Com `verificarNome`, recusa um nome que
+     * outro item já usa (sem diferença de acento ou caixa).
+     */
+    editar(id: string, dados: DadosItem, verificarNome: boolean): Promise<'ok' | 'nome_em_uso' | 'nao_encontrado'>
     /** `null` volta a herdar o padrão global (feature 020, Q3). */
     definirEstoqueMinimo(id: string, estoqueMinimo: number | null): Promise<void>
 }

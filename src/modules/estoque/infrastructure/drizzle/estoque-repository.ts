@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { escaparLike } from '@/src/shared/busca/escapar-like'
 import { db, type Transacao, ordemAlfabetica } from '@/src/shared/db/postgres'
 import { descarte, entrada, item, kit, kitReceitaItem, saida, saidaItem, saldoEstoque } from '@/db/schema/estoque'
@@ -42,6 +42,22 @@ function paraItem(linha: LinhaItem): Item {
     return { ...linha, estoqueMinimo: linha.estoqueMinimo === null ? null : paraNumero(linha.estoqueMinimo) }
 }
 
+/**
+ * Serializa quem cria ou renomeia para o mesmo nome ao mesmo tempo: o segundo
+ * espera o commit do primeiro. O lock vive só até o fim da transação.
+ */
+function travarNomeItem(tx: Transacao, nome: string) {
+    return tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'item-nome:' + normalizarNomeItem(nome)}))`)
+}
+
+/**
+ * `ILIKE` sem curinga = igualdade sem diferença de caixa; com `f_unaccent` dos
+ * dois lados, também sem acento. Usa o índice `item_nome_unaccent_trgm_idx` (021).
+ */
+function mesmoNomeItem(nome: string) {
+    return sql`f_unaccent(${item.nome}) ilike f_unaccent(${escaparLike(nome)}) escape '\\'`
+}
+
 // -- Item (BR-EST-01) ---------------------------------------------------------
 
 export const itemRepository: ItemRepository = {
@@ -56,6 +72,23 @@ export const itemRepository: ItemRepository = {
         // um join simples, sem `coalesce` espalhado por cada consulta.
         await db.insert(saldoEstoque).values({ itemId: linha.id, quantidadeAtual: '0' }).onConflictDoNothing()
         return paraItem(linha as LinhaItem)
+    },
+
+    async editar(id, dados, verificarNome) {
+        return db.transaction(async (tx) => {
+            if (verificarNome) {
+                await travarNomeItem(tx, dados.nome)
+                const [outro] = await tx
+                    .select({ id: item.id })
+                    .from(item)
+                    .where(and(mesmoNomeItem(dados.nome), ne(item.id, id)))
+                    .limit(1)
+                if (outro) return 'nome_em_uso'
+            }
+
+            const linhas = await tx.update(item).set(dados).where(eq(item.id, id)).returning({ id: item.id })
+            return linhas.length > 0 ? 'ok' : 'nao_encontrado'
+        })
     },
 
     async definirEstoqueMinimo(id, estoqueMinimo) {
@@ -375,19 +408,8 @@ async function resolverComponentes(tx: Transacao, componentes: ComponenteInforma
     for (const { indice, novoItem } of novos) {
         const nome = novoItem.nome.trim()
 
-        // Serializa quem cria o mesmo nome ao mesmo tempo: o segundo espera o
-        // commit do primeiro e então o encontra na busca abaixo. O lock vive só
-        // até o fim da transação.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'item-nome:' + normalizarNomeItem(nome)}))`)
-
-        // `ILIKE` sem curinga = igualdade sem diferença de caixa; com
-        // `f_unaccent` dos dois lados, também sem acento. Usa o índice trigram
-        // `item_nome_unaccent_trgm_idx` (021).
-        const equivalentes = await tx
-            .select({ id: item.id })
-            .from(item)
-            .where(sql`f_unaccent(${item.nome}) ilike f_unaccent(${escaparLike(nome)}) escape '\\'`)
-            .limit(2)
+        await travarNomeItem(tx, nome)
+        const equivalentes = await tx.select({ id: item.id }).from(item).where(mesmoNomeItem(nome)).limit(2)
 
         if (equivalentes.length > 1) {
             conflitos.push({ indice, tipo: 'ambiguo' })

@@ -72,10 +72,10 @@ async function Conteudo() {
         return (
             <Alert tom="warning" titulo="É preciso um celular para receber pelo WhatsApp">
                 <p className="mb-3">
-                    O telefone do seu cadastro ({estado.telefoneMascarado}) é fixo. Atualize a candidatura com um número
-                    de celular para poder ativar.
+                    O telefone do seu cadastro ({estado.telefoneMascarado}) é fixo. Informe um celular no cadastro para
+                    poder ativar.
                 </p>
-                <Link href="/voluntariado/candidatura" className={CLASSE_LINK}>
+                <Link href="/conta/cadastro" className={CLASSE_LINK}>
                     Atualizar meu cadastro
                 </Link>
             </Alert>
