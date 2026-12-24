@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { RotateCcw, ShieldAlert } from 'lucide-react'
+import { Pencil, RotateCcw, ShieldAlert } from 'lucide-react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge, COR_ESTOQUE_ITEM } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
@@ -10,7 +10,7 @@ import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
 import { Select } from '@/src/shared/ui/select/select'
 import { Table, type ColunaTabela } from '@/src/shared/ui/table/table'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
-import { RAIZ_ESTOQUE, chaveEstoque, useListagemPaginada } from '@/src/shared/query'
+import { RAIZ_ESTOQUE, RAIZ_LOOKUP, chaveEstoque, useListagemPaginada } from '@/src/shared/query'
 import {
     ABREVIACAO_UNIDADE,
     CATEGORIAS_ITEM,
@@ -21,6 +21,7 @@ import { limiarDoItem } from '@/src/modules/estoque/domain/estoque-minimo'
 import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
 import { listarEstoqueAction } from '@/src/modules/estoque/presentation/actions/listagens'
 import type { ItemComSaldo } from '@/src/modules/estoque/presentation/queries/estoque'
+import { EditarItemDialog } from './editar-item-dialog'
 import { EstoqueMinimoDialog } from './estoque-minimo-dialog'
 
 /**
@@ -29,9 +30,19 @@ import { EstoqueMinimoDialog } from './estoque-minimo-dialog'
  * compartilhar a visão em que estava. Cada página é buscada pela Server
  * Function via TanStack Query (007-datatable-server-pagination).
  */
-export function TabelaEstoque({ categoria, limiarGlobal }: { categoria?: CategoriaItem; limiarGlobal: number }) {
+export function TabelaEstoque({
+    categoria,
+    limiarGlobal,
+    podeEditarItem
+}: {
+    categoria?: CategoriaItem
+    limiarGlobal: number
+    /** Corrigir nome, categoria e unidade: só coordenação. */
+    podeEditarItem: boolean
+}) {
     const queryClient = useQueryClient()
     const [itemEditando, setItemEditando] = useState<ItemComSaldo | null>(null)
+    const [itemACorrigir, setItemACorrigir] = useState<ItemComSaldo | null>(null)
 
     const { rows, carregando, atualizando, erro, refetch, paginacao, navegar } = useListagemPaginada<
         ItemComSaldo,
@@ -101,19 +112,31 @@ export function TabelaEstoque({ categoria, limiarGlobal }: { categoria?: Categor
                     // Nomear o item no rótulo: numa tabela longa, "Definir estoque
                     // mínimo" sozinho não diz de qual linha (feature 015).
                     const rotulo = `Definir estoque mínimo de ${row.original.nome}`
+                    const rotuloEditar = `Editar ${row.original.nome}`
                     return (
-                        <Tooltip conteudo={rotulo}>
-                            <IconButton
-                                aria-label={rotulo}
-                                icone={<ShieldAlert aria-hidden className="size-5" />}
-                                onClick={() => setItemEditando(row.original)}
-                            />
-                        </Tooltip>
+                        <div className="flex items-center gap-1">
+                            {podeEditarItem && (
+                                <Tooltip conteudo={rotuloEditar}>
+                                    <IconButton
+                                        aria-label={rotuloEditar}
+                                        icone={<Pencil aria-hidden className="size-5" />}
+                                        onClick={() => setItemACorrigir(row.original)}
+                                    />
+                                </Tooltip>
+                            )}
+                            <Tooltip conteudo={rotulo}>
+                                <IconButton
+                                    aria-label={rotulo}
+                                    icone={<ShieldAlert aria-hidden className="size-5" />}
+                                    onClick={() => setItemEditando(row.original)}
+                                />
+                            </Tooltip>
+                        </div>
                     )
                 }
             }
         ],
-        [limiarGlobal]
+        [limiarGlobal, podeEditarItem]
     )
 
     return (
@@ -153,6 +176,16 @@ export function TabelaEstoque({ categoria, limiarGlobal }: { categoria?: Categor
                     paginacao={paginacao}
                 />
             )}
+
+            <EditarItemDialog
+                item={itemACorrigir}
+                onFechar={() => setItemACorrigir(null)}
+                onSucesso={() => {
+                    void queryClient.invalidateQueries({ queryKey: RAIZ_ESTOQUE, refetchType: 'none' })
+                    // Nome e unidade aparecem nas buscas de entrada, saída, descarte e kit.
+                    void queryClient.invalidateQueries({ queryKey: RAIZ_LOOKUP })
+                }}
+            />
 
             <EstoqueMinimoDialog
                 open={itemEditando !== null}

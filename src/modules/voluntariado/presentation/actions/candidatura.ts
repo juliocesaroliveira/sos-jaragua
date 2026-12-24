@@ -9,6 +9,7 @@ import { agendarAlertaDeCadastros } from '@/src/modules/notificacoes/presentatio
 import { consentimentoWhatsapp } from '@/src/modules/notificacoes/infrastructure/consentimento-whatsapp'
 import { unidadeDeTrabalho } from '../../infrastructure/drizzle/voluntario-repository'
 import { SubmeterCandidaturaUseCase } from '../../application/use-cases/submeter-candidatura'
+import { AtualizarCadastroUseCase } from '../../application/use-cases/atualizar-cadastro'
 import { DISPONIBILIDADES, TIPOS_VEICULO } from '../../domain/candidatura'
 
 /**
@@ -16,7 +17,19 @@ import { DISPONIBILIDADES, TIPOS_VEICULO } from '../../domain/candidatura'
  * **uma** chamada de caso de uso e invalidação de cache. Sem regra de negócio —
  * a validação de CPF/maioridade vive no `domain`.
  */
-const esquema = z.object({
+const esquemaAtualizaveis = z.object({
+    telefone: z.string().min(1),
+    cep: z.string().min(1),
+    bairro: z.string().min(1),
+    profissao: z.string().min(1),
+    restricoesSaude: z.string().optional().nullable(),
+    veiculoProprio: z.boolean(),
+    tipoVeiculo: z.enum(TIPOS_VEICULO).optional().nullable(),
+    disponibilidade: z.array(z.enum(DISPONIBILIDADES)),
+    habilidadeIds: z.array(z.uuid())
+})
+
+const esquema = esquemaAtualizaveis.extend({
     nomeCompleto: z.string().min(1),
     /**
      * Opcional: quando a conta já tem data de nascimento, o formulário nem a
@@ -29,15 +42,6 @@ const esquema = z.object({
         .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.')
         .optional(),
     cpf: z.string().min(1),
-    telefone: z.string().min(1),
-    cep: z.string().min(1),
-    bairro: z.string().min(1),
-    profissao: z.string().min(1),
-    restricoesSaude: z.string().optional().nullable(),
-    veiculoProprio: z.boolean(),
-    tipoVeiculo: z.enum(TIPOS_VEICULO).optional().nullable(),
-    disponibilidade: z.array(z.enum(DISPONIBILIDADES)),
-    habilidadeIds: z.array(z.uuid()),
     /** Opt-in do WhatsApp (024, FR-012) — desmarcado por padrão. */
     aceitaWhatsapp: z.boolean().default(false)
 })
@@ -78,4 +82,29 @@ export async function submeterCandidatura(
     }
 
     return serializar(resultado.ok ? { ok: true, valor: { perfilId: resultado.valor.id } } : resultado)
+}
+
+/**
+ * O titular atualiza o próprio cadastro, sem nova triagem. O dono vem da sessão:
+ * a action não aceita id de perfil nem os campos de identidade.
+ */
+export async function atualizarMeuCadastro(
+    entrada: z.infer<typeof esquemaAtualizaveis>
+): Promise<ResultadoAction<{ alterado: boolean }>> {
+    const ator = await obterSessao()
+    if (!ator) return erroAction('nao_autenticado', 'Entre na sua conta para atualizar o cadastro.')
+
+    const parse = esquemaAtualizaveis.safeParse(entrada)
+    if (!parse.success) return erroAction('validacao', 'Revise os campos do formulário.')
+
+    const resultado = await comAtorDaSessao(ator, () =>
+        new AtualizarCadastroUseCase(unidadeDeTrabalho).executar({ userId: ator.userId, dados: parse.data })
+    )
+
+    if (resultado.ok && resultado.valor.alterado) {
+        updateTag(CACHE_TAGS.voluntariadoPendentes)
+        revalidateTag(CACHE_TAGS.voluntariadoListagem, PERFIL_REVALIDACAO)
+    }
+
+    return serializar(resultado)
 }

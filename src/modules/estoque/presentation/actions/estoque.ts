@@ -22,13 +22,14 @@ import { RegistrarEntradaUseCase } from '../../application/use-cases/registrar-e
 import { RegistrarSaidaUseCase } from '../../application/use-cases/registrar-saida'
 import { RegistrarDescarteUseCase } from '../../application/use-cases/registrar-descarte'
 import { DefinirEstoqueMinimoUseCase } from '../../application/use-cases/definir-estoque-minimo'
+import { EditarItemUseCase } from '../../application/use-cases/editar-item'
 import { SalvarKitUseCase } from '../../application/use-cases/salvar-kit'
 
 /**
  * Matriz de permissões do BRD §2 / DESIGN.md §6.2:
  * - entrada, saída e estoque mínimo do item: Membro Defesa Civil, Coordenador,
  *   Administrador (o mínimo, pela decisão I1 da feature 020);
- * - descarte e receita de kit: só Coordenador e Administrador.
+ * - descarte, receita de kit e correção do cadastro do item: só Coordenador e Administrador.
  */
 const ROLES_OPERACAO: readonly Role[] = ['membro_defesa_civil', 'coordenador', 'administrador']
 const ROLES_COORDENACAO: readonly Role[] = ['coordenador', 'administrador']
@@ -207,6 +208,36 @@ export async function definirEstoqueMinimo(
         updateTag(CACHE_TAGS.estoqueListagem)
         // Subir ou baixar o mínimo pode criar ou encerrar a condição de alerta.
         agendarAlertasDeEstoque({ estoqueCritico: true })
+    }
+
+    return serializar(resultado)
+}
+
+// -- Correção do cadastro do item --------------------------------------------
+
+const esquemaEditarItem = z.object({
+    itemId: z.uuid(),
+    nome: z.string().trim().min(1),
+    categoria: z.enum(CATEGORIAS_ITEM),
+    unidadeMedida: z.enum(UNIDADES_MEDIDA),
+    confirmaUnidade: z.boolean().optional()
+})
+
+export async function editarItem(
+    entrada: z.infer<typeof esquemaEditarItem>
+): Promise<ResultadoAction<{ itemId: string }>> {
+    const ator = await exigir(ROLES_COORDENACAO)
+    if (!ator) return erroAction('nao_autorizado', 'Somente coordenação pode editar o cadastro de itens.')
+
+    const parse = esquemaEditarItem.safeParse(entrada)
+    if (!parse.success) return erroAction('validacao', 'Revise os campos do formulário.')
+
+    const resultado = await comAtorDaSessao(ator, () => new EditarItemUseCase(itemRepository).executar(parse.data))
+
+    if (resultado.ok) {
+        // Nome e unidade aparecem no saldo, nas receitas de kit e no gargalo do painel.
+        invalidarSaldo()
+        updateTag(CACHE_TAGS.estoqueKits)
     }
 
     return serializar(resultado)

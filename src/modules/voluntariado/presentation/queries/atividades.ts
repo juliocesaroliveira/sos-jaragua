@@ -12,6 +12,7 @@ import type { OrigemAlocacao, StatusAtividade } from '../../application/ports/at
 export type LinhaAtividade = {
     id: string
     titulo: string
+    categoriaId: string
     categoria: string
     local: string
     status: StatusAtividade
@@ -44,6 +45,7 @@ export async function listarAtividades(): Promise<LinhaAtividade[]> {
         .select({
             id: atividade.id,
             titulo: atividade.titulo,
+            categoriaId: atividade.categoriaId,
             categoria: atividadeCategoria.nome,
             local: atividade.local,
             status: atividade.status,

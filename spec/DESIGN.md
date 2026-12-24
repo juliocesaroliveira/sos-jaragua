@@ -529,6 +529,9 @@ cache, confere a Matriz de Visibilidade campo a campo e registra em auditoria.
   kit).
 - Ao salvar: cria linha em `entrada`, incrementa `saldo_estoque.quantidadeAtual` do item na
   mesma transação.
+- Correção do cadastro (`EditarItemUseCase`, só coordenação): nome, categoria e unidade. Nome já usado
+  por outro item (sem acento/caixa) é recusado. Trocar a unidade **não converte** saldo, mínimo,
+  movimentos nem receitas, e por isso exige confirmação (`confirmar_unidade`).
 
 ### 9.2. Kits e Receitas (BR-EST-02, BR-EST-03)
 
@@ -589,11 +592,18 @@ condicional que possa ser esquecido em um novo relatório).
   notificação (§12) + auditoria best-effort (§13). Rejeição: o motivo da equipe vai na notificação
   `triagem_concluida`. As duas só valem para candidatura ainda `pendente`, condição verificada na
   própria escrita: a segunda decisão recebe `candidatura_ja_decidida`.
+- Atualização pelo titular (`/conta/cadastro`, `AtualizarCadastroUseCase`): telefone, CEP, bairro,
+  profissão, veículo, disponibilidade, habilidades e restrições de saúde, **sem nova triagem**, com a
+  candidatura aprovada ou em análise. Nome, CPF e nascimento não são aceitos. A rejeitada se corrige
+  pelo reenvio, que abre preenchido com os dados anteriores. A auditoria guarda só os nomes dos
+  campos alterados, para não reter telefone e saúde depois da eliminação dos dados.
 
 ### 10.2. Atividades e Turnos (BR-VOL-04, BR-VOL-05)
 
 - Coordenador cria `atividade` (título, `categoriaId` → `atividade_categoria`, local,
   status).
+- Edição (`EditarAtividadeUseCase`): título, categoria e local; turnos não mudam. Avisa, dizendo o que
+  mudou, só quem está em turno não terminado de atividade aberta. Salvar sem mudança não grava nem avisa.
 - Fragmentação em `turno`s de 4 horas — validada no **domínio** (não via `CHECK` de banco,
   para permitir mensagens de erro específicas e futura flexibilização sem migration).
 - Alocação: Coordenador ou Membro da Defesa Civil seleciona voluntário (filtrável por

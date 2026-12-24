@@ -79,8 +79,10 @@ export type EntradaEditarAtividade = {
 }
 
 /**
- * Edição de atividade. Notifica quem já está alocado (BRD §6 — "Alteração de
- * Atividade"), best-effort e depois da escrita.
+ * Edição de atividade. Avisa quem está em turno que ainda não terminou (BRD §6 —
+ * "Alteração de Atividade"), dizendo o que mudou, depois da escrita. Salvar sem
+ * mudar nada não grava nem avisa; atividade encerrada ou cancelada aceita a
+ * correção em silêncio, porque ninguém mais vai comparecer.
  */
 export class EditarAtividadeUseCase implements UseCase<EntradaEditarAtividade, Atividade> {
     constructor(
@@ -92,46 +94,58 @@ export class EditarAtividadeUseCase implements UseCase<EntradaEditarAtividade, A
         const base = validarCamposAtividade(entrada)
         if (base) return falha(base)
 
+        const anterior = await this.atividades.buscarPorId(entrada.id)
+        if (!anterior) return falha(new NaoEncontradoError('Atividade não encontrada.'))
+
+        const dados = { ...entrada, titulo: entrada.titulo.trim(), local: entrada.local.trim() }
+        const mudancas = descreverMudancas(anterior, dados)
+        if (mudancas.length === 0) return ok(anterior)
+
         const atualizada = await withAudit(
             {
                 entidade: 'Atividade',
                 acao: 'update',
                 tabela: 'atividade',
-                dadosAnteriores: async () => {
-                    const anterior = await this.atividades.buscarPorId(entrada.id)
-                    return anterior ? { ...anterior } : null
-                },
+                dadosAnteriores: async () => ({ ...anterior }),
                 extrair: (resultado) => ({
                     entidadeId: entrada.id,
                     dadosNovos: resultado ? { ...resultado } : null
                 })
             },
-            () => this.atividades.atualizar(entrada)
+            () => this.atividades.atualizar(dados)
         )
 
         if (!atualizada) return falha(new NaoEncontradoError('Atividade não encontrada.'))
 
-        await this.avisarAlocados(entrada.id, atualizada.titulo, 'alterada')
+        if (atualizada.status === 'aberta') await this.avisarAlocados(anterior, mudancas)
         return ok(atualizada)
     }
 
-    private async avisarAlocados(atividadeId: string, titulo: string, o_que: 'alterada' | 'cancelada') {
-        const destinatarios = await this.atividades.destinatariosDaAtividade(atividadeId)
+    /** Usa o título **anterior**: é por ele que a pessoa conhece a atividade. */
+    private async avisarAlocados(anterior: Atividade, mudancas: string[]) {
+        const destinatarios = await this.atividades.destinatariosDaAtividade(anterior.id, {
+            terminaDepoisDe: new Date()
+        })
         if (destinatarios.length === 0) return
 
         await this.notificacoes.enviarEmLote(
             destinatarios.map((d) => ({
                 evento: 'alteracao_atividade' as const,
                 destinatarioUserId: d.userId,
-                titulo: o_que === 'cancelada' ? 'Atividade cancelada' : 'Atividade alterada',
-                mensagem:
-                    o_que === 'cancelada'
-                        ? `A atividade "${titulo}" foi cancelada. Você não precisa comparecer.`
-                        : `A atividade "${titulo}" teve local, título ou categoria alterados. Confira os detalhes.`,
-                contexto: { atividadeId }
+                titulo: 'Atividade alterada',
+                mensagem: `A atividade "${anterior.titulo}" mudou: ${mudancas.join('; ')}. Sua escala continua confirmada.`,
+                contexto: { atividadeId: anterior.id }
             }))
         )
     }
+}
+
+function descreverMudancas(antes: Atividade, depois: EntradaEditarAtividade): string[] {
+    const mudancas: string[] = []
+    if (antes.local !== depois.local) mudancas.push(`o local agora é "${depois.local}"`)
+    if (antes.titulo !== depois.titulo) mudancas.push(`o título agora é "${depois.titulo}"`)
+    if (antes.categoriaId !== depois.categoriaId) mudancas.push('a categoria foi corrigida')
+    return mudancas
 }
 
 export type EntradaAlterarStatusAtividade = {

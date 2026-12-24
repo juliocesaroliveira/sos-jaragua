@@ -30,6 +30,9 @@ function repositorio(itens: Item[] = [ARROZ]) {
         criar: async () => {
             throw new Error('não usado')
         },
+        editar: async () => {
+            throw new Error('não usado')
+        },
         definirEstoqueMinimo
     }
     return { repo, banco, definirEstoqueMinimo }

@@ -1,6 +1,7 @@
 import { HydrationBoundary } from '@tanstack/react-query'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { obterSessao } from '@/src/shared/auth/sessao'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { normalizarPaginacao } from '@/src/shared/paginacao/esquema'
 import { chaveEstoque } from '@/src/shared/query'
@@ -43,12 +44,18 @@ async function Conteudo({ searchParams }: Props) {
         : undefined
 
     const consulta = { ...normalizarPaginacao(params), categoria }
-    const pagina = await listarEstoque(consulta)
+    const [pagina, ator] = await Promise.all([listarEstoque(consulta), obterSessao()])
+    // Só decide o que aparece; a autorização real está na action.
+    const podeEditarItem = ator?.role === 'coordenador' || ator?.role === 'administrador'
 
     return (
         <HydrationBoundary state={estadoHidratado([{ chave: chaveEstoque(consulta), dados: pagina }])}>
             {/* Para exibir "Padrão (N)" no mínimo dos itens que herdam o global (feature 020). */}
-            <TabelaEstoque categoria={categoria} limiarGlobal={limiarEstoqueMinimoGlobal()} />
+            <TabelaEstoque
+                categoria={categoria}
+                limiarGlobal={limiarEstoqueMinimoGlobal()}
+                podeEditarItem={podeEditarItem}
+            />
         </HydrationBoundary>
     )
 }

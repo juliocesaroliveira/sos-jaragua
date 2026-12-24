@@ -35,11 +35,11 @@ export const ROTULO_DISPONIBILIDADE: Record<Disponibilidade, string> = {
     fim_de_semana: 'Fim de semana'
 }
 
-export type DadosCandidatura = {
-    nomeCompleto: string
-    /** `YYYY-MM-DD` */
-    dataNascimento: string
-    cpf: string
+/**
+ * O que o próprio voluntário mantém atualizado, antes e depois da triagem.
+ * Nome, CPF e nascimento ficam de fora: são a identidade que a triagem conferiu.
+ */
+export type DadosAtualizaveis = {
     telefone: string
     cep: string
     bairro: string
@@ -49,6 +49,13 @@ export type DadosCandidatura = {
     tipoVeiculo?: TipoVeiculo | null
     disponibilidade: Disponibilidade[]
     habilidadeIds: string[]
+}
+
+export type DadosCandidatura = DadosAtualizaveis & {
+    nomeCompleto: string
+    /** `YYYY-MM-DD` */
+    dataNascimento: string
+    cpf: string
 }
 
 /** Mesma forma dos dados, já normalizada para persistência. */
@@ -98,12 +105,34 @@ export function validarCandidatura(
     const cpf = normalizarCpf(dados.cpf)
     if (!cpfEhValido(cpf)) campos.cpf = 'CPF inválido. Confira os números digitados.'
 
-    const telefone = normalizarTelefone(dados.telefone)
-    if (!telefoneEhValido(telefone)) campos.telefone = 'Telefone inválido. Use DDD + número.'
+    Object.assign(campos, errosDosAtualizaveis(dados))
 
-    const cep = normalizarCep(dados.cep)
-    if (!cepEhValido(cep)) campos.cep = 'CEP inválido. Use 8 dígitos.'
+    if (Object.keys(campos).length > 0) {
+        return falha(new ValidacaoError('Revise os campos destacados.', { campos }))
+    }
 
+    return ok({
+        ...dados,
+        ...normalizarAtualizaveis(dados),
+        cpf,
+        nomeCompleto: dados.nomeCompleto.trim()
+    })
+}
+
+/** Mesmas regras da candidatura, para quem atualiza o cadastro sem nova triagem. */
+export function validarAtualizacaoCadastro(dados: DadosAtualizaveis): Result<DadosAtualizaveis, DomainError> {
+    const campos = errosDosAtualizaveis(dados)
+    if (Object.keys(campos).length > 0) {
+        return falha(new ValidacaoError('Revise os campos destacados.', { campos }))
+    }
+    return ok(normalizarAtualizaveis(dados))
+}
+
+function errosDosAtualizaveis(dados: DadosAtualizaveis): Record<string, string> {
+    const campos: Record<string, string> = {}
+
+    if (!telefoneEhValido(dados.telefone)) campos.telefone = 'Telefone inválido. Use DDD + número.'
+    if (!cepEhValido(dados.cep)) campos.cep = 'CEP inválido. Use 8 dígitos.'
     if (!dados.bairro.trim()) campos.bairro = 'Informe o bairro.'
     if (!dados.profissao.trim()) campos.profissao = 'Informe a profissão ou formação.'
 
@@ -116,20 +145,20 @@ export function validarCandidatura(
         campos.disponibilidade = 'Selecione ao menos uma disponibilidade.'
     }
 
-    if (Object.keys(campos).length > 0) {
-        return falha(new ValidacaoError('Revise os campos destacados.', { campos }))
-    }
+    return campos
+}
 
-    return ok({
-        ...dados,
-        cpf,
-        telefone,
-        cep,
-        nomeCompleto: dados.nomeCompleto.trim(),
+function normalizarAtualizaveis(dados: DadosAtualizaveis): DadosAtualizaveis {
+    return {
+        telefone: normalizarTelefone(dados.telefone),
+        cep: normalizarCep(dados.cep),
         bairro: dados.bairro.trim(),
         profissao: dados.profissao.trim(),
         restricoesSaude: dados.restricoesSaude?.trim() || null,
+        veiculoProprio: dados.veiculoProprio,
         // Sem veículo próprio, o tipo é irrelevante — nunca persistir lixo.
-        tipoVeiculo: dados.veiculoProprio ? (dados.tipoVeiculo ?? null) : null
-    })
+        tipoVeiculo: dados.veiculoProprio ? (dados.tipoVeiculo ?? null) : null,
+        disponibilidade: dados.disponibilidade,
+        habilidadeIds: dados.habilidadeIds
+    }
 }

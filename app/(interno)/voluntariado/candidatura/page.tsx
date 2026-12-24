@@ -6,6 +6,7 @@ import { Alert } from '@/src/shared/ui/alert/alert'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { listarHabilidades } from '@/src/modules/voluntariado/presentation/queries/lookups'
 import { buscarMinhaCandidatura } from '@/src/modules/voluntariado/presentation/queries/atividades'
+import { dadosDaConta, meuCadastro } from '@/src/modules/voluntariado/presentation/queries/conta'
 import { CandidaturaForm } from './candidatura-form'
 
 export const metadata: Metadata = {
@@ -70,6 +71,10 @@ async function ConteudoCandidatura() {
 
     const [habilidades, candidatura] = await Promise.all([listarHabilidades(), buscarMinhaCandidatura(ator.userId)])
 
+    // Só quem reenvia recebe os dados de volta: nos outros estados o formulário
+    // nem aparece, e não há por que mandar o CPF ao navegador.
+    const cadastroAnterior = candidatura?.status === 'rejeitado' ? await dadosDoReenvio(ator.userId) : null
+
     return (
         <CandidaturaForm
             habilidades={habilidades}
@@ -82,8 +87,19 @@ async function ConteudoCandidatura() {
              * R3): quem corrigiu "Ju Oliveira" para o nome civil uma vez não
              * pode ver a correção desfeita ao revisar o formulário.
              */
+            cadastroAnterior={cadastroAnterior}
             nomeInicial={candidatura?.nomeCompleto ?? ator.nome}
             dataNascimentoDaConta={ator.dataNascimento}
         />
     )
+}
+
+/**
+ * Dados do próprio titular, sem passar por cache. `null` quando foram eliminados
+ * ou não podem ser lidos: o formulário abre em branco, como no primeiro envio.
+ */
+async function dadosDoReenvio(userId: string) {
+    const [cadastro, conta] = await Promise.all([meuCadastro(userId), dadosDaConta(userId)])
+    if (!cadastro || cadastro === 'ilegivel' || cadastro.anonimizado) return null
+    return { ...cadastro.dados, cpf: conta?.cpf ?? '' }
 }

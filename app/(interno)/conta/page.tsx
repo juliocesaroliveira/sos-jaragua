@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
@@ -73,16 +74,24 @@ async function Conteudo() {
                         <>
                             <Campo rotulo="CPF" valor={dados.cpf ? formatarCpf(dados.cpf) : null} />
                             <Campo rotulo="Data de nascimento" valor={formatarDataBR(dados.dataNascimento)} />
-                            <Campo
-                                rotulo="Telefone"
-                                valor={dados.telefone ? formatarTelefone(dados.telefone) : null}
-                            />
+                            <Campo rotulo="Telefone" valor={dados.telefone ? formatarTelefone(dados.telefone) : null} />
                             <Campo rotulo="CEP" valor={dados.cep ? formatarCep(dados.cep) : null} />
                             <Campo rotulo="Bairro" valor={dados.bairro} />
                             <Campo rotulo="Profissão / formação" valor={dados.profissao} />
                         </>
                     )}
                 </dl>
+
+                {dados.temPerfilVoluntario && !impacto.jaAnonimizado && (
+                    <p>
+                        <Link
+                            href="/conta/cadastro"
+                            className="font-medium text-primary-700 underline dark:text-primary-300"
+                        >
+                            Atualizar meu cadastro
+                        </Link>
+                    </p>
+                )}
 
                 {dados.algumIlegivel && (
                     <Alert tom="warning" titulo="Alguns dados não puderam ser lidos">

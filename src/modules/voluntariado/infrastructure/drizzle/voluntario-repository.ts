@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, lt } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, isNull, lt, ne } from 'drizzle-orm'
 import { db, type Transacao } from '@/src/shared/db/postgres'
 import { cifrar, decifrar, ehEnvelope, indiceCego } from '@/src/shared/cripto'
 import { criarUsuarioRepository } from '@/src/modules/identidade/infrastructure/drizzle/usuario-repository'
@@ -48,6 +48,21 @@ function comCpfEmClaro<T extends LinhaPerfil>(linha: T | undefined): T | null {
     if (!linha) return null
     if (linha.cpf === null) return linha
     return { ...linha, cpf: ehEnvelope(linha.cpf) ? decifrar(linha.cpf) : linha.cpf }
+}
+
+/** Campo sensível em claro; linhas anteriores à proteção ainda não têm envelope. */
+function emClaro(valor: string | null): string | null {
+    if (valor === null || valor === '') return null
+    return ehEnvelope(valor) ? decifrar(valor) : valor
+}
+
+/** Habilidades são substituídas por completo: o envio é a verdade, não um acréscimo. */
+async function substituirHabilidades(executor: Executor, perfilId: string, habilidadeIds: string[]) {
+    await executor.delete(voluntarioHabilidade).where(eq(voluntarioHabilidade.voluntarioPerfilId, perfilId))
+    if (habilidadeIds.length === 0) return
+    await executor
+        .insert(voluntarioHabilidade)
+        .values(habilidadeIds.map((habilidadeId) => ({ voluntarioPerfilId: perfilId, habilidadeId })))
 }
 
 export function criarVoluntarioRepository(executor: Executor = db): VoluntarioRepository {
@@ -100,9 +115,6 @@ export function criarVoluntarioRepository(executor: Executor = db): VoluntarioRe
             // Decifra aqui porque a cripto não atravessa para a `application`
             // (Princípio I). Um `ValorIlegivelError` propaga: o caso de uso o
             // traduz para o estado "ilegível" da apresentação (FR-014).
-            const emClaro = (valor: string | null): string | null =>
-                valor === null || valor === '' ? null : ehEnvelope(valor) ? decifrar(valor) : valor
-
             return {
                 userId: linha.userId,
                 cpf: emClaro(linha.cpf),
@@ -144,21 +156,82 @@ export function criarVoluntarioRepository(executor: Executor = db): VoluntarioRe
                 .onConflictDoUpdate({ target: voluntarioPerfil.userId, set: valores })
                 .returning(COLUNAS_PERFIL)
 
-            // Habilidades são substituídas por completo: a nova submissão é a
-            // verdade, não um acréscimo à anterior.
-            await executor.delete(voluntarioHabilidade).where(eq(voluntarioHabilidade.voluntarioPerfilId, perfil.id))
-            if (dados.habilidadeIds.length > 0) {
-                await executor.insert(voluntarioHabilidade).values(
-                    dados.habilidadeIds.map((habilidadeId) => ({
-                        voluntarioPerfilId: perfil.id,
-                        habilidadeId
-                    }))
-                )
-            }
+            await substituirHabilidades(executor, perfil.id, dados.habilidadeIds)
 
             // Devolve o CPF em claro: quem chamou passou o valor em claro e a
             // `application` não deve receber envelope de volta.
             return comCpfEmClaro(perfil) as PerfilVoluntario
+        },
+
+        async buscarCadastro(userId) {
+            const [linha] = await executor
+                .select({
+                    perfilId: voluntarioPerfil.id,
+                    status: voluntarioPerfil.status,
+                    anonimizadoEm: voluntarioPerfil.anonimizadoEm,
+                    telefone: voluntarioPerfil.telefone,
+                    cep: voluntarioPerfil.cep,
+                    bairro: voluntarioPerfil.bairro,
+                    profissao: voluntarioPerfil.profissao,
+                    restricoesSaude: voluntarioPerfil.restricoesSaude,
+                    veiculoProprio: voluntarioPerfil.veiculoProprio,
+                    tipoVeiculo: voluntarioPerfil.tipoVeiculo,
+                    disponibilidade: voluntarioPerfil.disponibilidade
+                })
+                .from(voluntarioPerfil)
+                .where(eq(voluntarioPerfil.userId, userId))
+                .limit(1)
+
+            if (!linha) return null
+
+            const habilidades = await executor
+                .select({ id: voluntarioHabilidade.habilidadeId })
+                .from(voluntarioHabilidade)
+                .where(eq(voluntarioHabilidade.voluntarioPerfilId, linha.perfilId))
+
+            return {
+                perfilId: linha.perfilId,
+                status: linha.status,
+                anonimizado: linha.anonimizadoEm !== null,
+                dados: {
+                    telefone: linha.telefone ?? '',
+                    cep: emClaro(linha.cep) ?? '',
+                    bairro: linha.bairro ?? '',
+                    profissao: linha.profissao ?? '',
+                    restricoesSaude: linha.restricoesSaude,
+                    veiculoProprio: linha.veiculoProprio,
+                    tipoVeiculo: linha.tipoVeiculo,
+                    disponibilidade: linha.disponibilidade,
+                    habilidadeIds: habilidades.map((h) => h.id)
+                }
+            }
+        },
+
+        async atualizarCadastro({ perfilId, dados }) {
+            const linhas = await executor
+                .update(voluntarioPerfil)
+                .set({
+                    telefone: dados.telefone,
+                    cep: cifrar(dados.cep),
+                    bairro: dados.bairro,
+                    profissao: dados.profissao,
+                    restricoesSaude: dados.restricoesSaude ?? null,
+                    veiculoProprio: dados.veiculoProprio,
+                    tipoVeiculo: dados.tipoVeiculo ?? null,
+                    disponibilidade: dados.disponibilidade
+                })
+                .where(
+                    and(
+                        eq(voluntarioPerfil.id, perfilId),
+                        ne(voluntarioPerfil.status, 'rejeitado'),
+                        isNull(voluntarioPerfil.anonimizadoEm)
+                    )
+                )
+                .returning({ id: voluntarioPerfil.id })
+            if (linhas.length === 0) return false
+
+            await substituirHabilidades(executor, perfilId, dados.habilidadeIds)
+            return true
         },
 
         async impactoDaExclusao(userId) {

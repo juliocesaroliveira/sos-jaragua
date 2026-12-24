@@ -4,7 +4,7 @@ import { db } from '@/src/shared/db/postgres'
 import { user } from '@/db/schema/identidade'
 import { voluntarioPerfil } from '@/db/schema/voluntariado'
 import { decifrar, ehEnvelope, ValorIlegivelError } from '@/src/shared/cripto'
-import type { ImpactoExclusao } from '../../application/ports/voluntario-repository'
+import type { CadastroDoTitular, ImpactoExclusao } from '../../application/ports/voluntario-repository'
 import { criarVoluntarioRepository } from '../../infrastructure/drizzle/voluntario-repository'
 
 /**
@@ -79,6 +79,20 @@ export async function dadosDaConta(userId: string): Promise<DadosDaConta | null>
         bairro: perfil?.bairro ?? null,
         profissao: perfil?.profissao ?? null,
         algumIlegivel: falhas.houve
+    }
+}
+
+/**
+ * Cadastro do titular para preencher o formulário de edição ou de reenvio.
+ * `ilegivel` quando a chave não abre o dado: abrir o formulário com o campo
+ * vazio faria a pessoa gravar por cima de um valor que ainda existe.
+ */
+export async function meuCadastro(userId: string): Promise<CadastroDoTitular | 'ilegivel' | null> {
+    try {
+        return await criarVoluntarioRepository().buscarCadastro(userId)
+    } catch (erro) {
+        if (erro instanceof ValorIlegivelError) return 'ilegivel'
+        throw erro
     }
 }
 

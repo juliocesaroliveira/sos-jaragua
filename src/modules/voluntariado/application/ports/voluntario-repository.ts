@@ -1,6 +1,6 @@
 import { falha, DomainError, type Result } from '@/src/shared/kernel'
 import type { UsuarioRepository } from '@/src/modules/identidade/application/ports/usuario-repository'
-import type { CandidaturaValidada } from '../../domain/candidatura'
+import type { CandidaturaValidada, DadosAtualizaveis } from '../../domain/candidatura'
 
 /**
  * Ports do módulo de Voluntariado (DESIGN.md §4). A `application` define o
@@ -54,6 +54,14 @@ export type PerfilVoluntario = {
     status: StatusVoluntario
 }
 
+/** Cadastro do próprio titular, em claro, com o que decide se ele pode editá-lo. */
+export type CadastroDoTitular = {
+    perfilId: string
+    status: StatusVoluntario
+    anonimizado: boolean
+    dados: DadosAtualizaveis
+}
+
 export interface VoluntarioRepository {
     /** Busca por CPF — chave de reaproveitamento no reenvio (BR-VOL-01). */
     buscarPorCpf(cpf: string): Promise<PerfilVoluntario | null>
@@ -77,6 +85,16 @@ export interface VoluntarioRepository {
      * `status = 'pendente'` e limpando a decisão de triagem anterior.
      */
     salvarCandidatura(entrada: { userId: string; dados: CandidaturaValidada }): Promise<PerfilVoluntario>
+
+    /** Cadastro do titular para a edição sem nova triagem. */
+    buscarCadastro(userId: string): Promise<CadastroDoTitular | null>
+
+    /**
+     * Grava só os dados que o titular mantém: não toca em nome, CPF, nascimento
+     * nem na decisão da triagem. `false` quando a candidatura foi rejeitada ou os
+     * dados foram eliminados nesse meio-tempo.
+     */
+    atualizarCadastro(entrada: { perfilId: string; dados: DadosAtualizaveis }): Promise<boolean>
 
     /**
      * Impacto da eliminação, para a confirmação exigida por FR-021.
