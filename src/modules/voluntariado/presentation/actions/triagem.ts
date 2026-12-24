@@ -8,6 +8,7 @@ import { ROLES_STAFF } from '@/src/shared/auth/roles'
 import { comAtorDaSessao, obterSessao } from '@/src/shared/auth/sessao'
 import { notificacaoService } from '@/src/modules/notificacoes/infrastructure'
 import { criarVoluntarioRepository, unidadeDeTrabalho } from '../../infrastructure/drizzle/voluntario-repository'
+import { CandidaturaJaDecididaError } from '../../application/ports/voluntario-repository'
 import { AprovarCandidaturaUseCase } from '../../application/use-cases/aprovar-candidatura'
 import { RejeitarCandidaturaUseCase } from '../../application/use-cases/rejeitar-candidatura'
 
@@ -31,7 +32,8 @@ export async function aprovarCandidatura(entrada: {
         useCase.executar({ perfilId: parse.data.perfilId, aprovadoPor: ator.userId })
     )
 
-    if (resultado.ok) {
+    // Já decidida por outra pessoa: a fila em tela está velha e também precisa mudar.
+    if (resultado.ok || resultado.erro.codigo === CandidaturaJaDecididaError.CODIGO) {
         // `updateTag`: a candidatura precisa sumir da fila na mesma resposta.
         updateTag(CACHE_TAGS.voluntariadoPendentes)
         revalidateTag(CACHE_TAGS.voluntariadoListagem, PERFIL_REVALIDACAO)
@@ -62,7 +64,8 @@ export async function rejeitarCandidatura(entrada: {
         })
     )
 
-    if (resultado.ok) {
+    // Já decidida por outra pessoa: a fila em tela está velha e também precisa mudar.
+    if (resultado.ok || resultado.erro.codigo === CandidaturaJaDecididaError.CODIGO) {
         updateTag(CACHE_TAGS.voluntariadoPendentes)
         revalidateTag(CACHE_TAGS.voluntariadoListagem, PERFIL_REVALIDACAO)
     }

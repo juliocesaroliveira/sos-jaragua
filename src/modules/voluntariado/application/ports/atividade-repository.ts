@@ -88,6 +88,15 @@ export interface AtividadeRepository {
     contarConfirmadosNoTurno(turnoId: string): Promise<number>
 
     /**
+     * Outros turnos confirmados da pessoa que se sobrepõem ao intervalo. Turno de
+     * atividade cancelada não conta: ela já foi avisada de que não precisa ir.
+     */
+    turnosSobrepostos(entrada: {
+        participanteUserId: string
+        turno: Turno
+    }): Promise<Array<{ titulo: string; inicio: Date; fim: Date }>>
+
+    /**
      * Alocação manual da gestão. `null` quando o participante já está
      * alocado neste turno (unique). Não verifica vagas (FR-019).
      */

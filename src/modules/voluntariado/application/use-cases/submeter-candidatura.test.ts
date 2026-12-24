@@ -69,8 +69,8 @@ function montarCenario(existente: PerfilVoluntario | null = null) {
         buscarPorCpf: vi.fn(async () => existente),
         buscarPorId: vi.fn(async () => existente),
         salvarCandidatura,
-        aprovar: vi.fn(async () => {}),
-        rejeitar: vi.fn(async () => {})
+        aprovar: vi.fn(async () => true),
+        rejeitar: vi.fn(async () => true)
     } as unknown as VoluntarioRepository
 
     const usuarios = {

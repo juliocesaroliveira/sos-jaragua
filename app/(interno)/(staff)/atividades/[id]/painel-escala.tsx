@@ -6,6 +6,7 @@ import { Check, UserMinus, UserPlus, X } from 'lucide-react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge, COR_STATUS_ATIVIDADE, ROTULO_STATUS_ATIVIDADE } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
+import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
 import { IconePapel } from '@/src/shared/ui/icone-papel/icone-papel'
@@ -31,18 +32,24 @@ export function PainelEscala({
     atividade,
     voluntarios,
     habilidades,
-    habilidadeSelecionada
+    habilidadeSelecionada,
+    agora
 }: {
     atividade: AtividadeDetalhada
     voluntarios: LinhaVoluntario[]
     habilidades: Lookup[]
     habilidadeSelecionada?: string
+    /** Instante do servidor (ISO) — ler o relógio aqui divergiria na hidratação. */
+    agora: string
 }) {
     const router = useRouter()
     const [emAndamento, iniciarTransicao] = useTransition()
     const [turnoAlvo, setTurnoAlvo] = useState<TurnoDetalhado | null>(null)
     const [selecionado, setSelecionado] = useState<string[]>([])
     const [erro, setErro] = useState<string | null>(null)
+    /** Aviso de conflito já mostrado: o próximo clique escala mesmo assim. */
+    const [conflito, setConflito] = useState<string | null>(null)
+    const [aRemover, setARemover] = useState<{ alocacaoId: string; nome: string; turno: TurnoDetalhado } | null>(null)
 
     // A seleção manual só lista voluntários com perfil; a equipe interna sem
     // perfil (`voluntarioPerfilId` nulo) nunca aparece entre os disponíveis.
@@ -69,10 +76,15 @@ export function PainelEscala({
             const resultado = await alocarVoluntario({
                 atividadeId: atividade.id,
                 turnoId: turnoAlvo.id,
-                voluntarioPerfilId: selecionado[0]
+                voluntarioPerfilId: selecionado[0],
+                aceitarConflito: conflito !== null
             })
 
             if (!resultado.ok) {
+                if (resultado.erro.codigo === 'conflito_horario') {
+                    setConflito(resultado.erro.mensagem)
+                    return
+                }
                 setErro(resultado.erro.mensagem)
                 return
             }
@@ -80,12 +92,16 @@ export function PainelEscala({
             avisar.sucesso('Voluntário alocado', 'A pessoa foi notificada do turno.')
             setTurnoAlvo(null)
             setSelecionado([])
+            setConflito(null)
         })
     }
 
-    function remover(alocacaoId: string, nome: string) {
+    function remover() {
+        if (!aRemover) return
+        const { alocacaoId, nome } = aRemover
         iniciarTransicao(async () => {
             const resultado = await cancelarAlocacao({ atividadeId: atividade.id, alocacaoId })
+            setARemover(null)
             if (!resultado.ok) {
                 avisar.erro('Não foi possível remover', resultado.erro.mensagem)
                 return
@@ -151,6 +167,7 @@ export function PainelEscala({
                             // (C-04.3). Leva data e horário porque, com vários
                             // cards na tela, um nome genérico repetido não diz
                             // ao leitor de tela qual turno o botão afeta.
+                            const terminado = new Date(t.fim).getTime() <= new Date(agora).getTime()
                             const rotuloAlocar = `Alocar voluntário no turno de ${formatarData(t.inicio)}, ${formatarHora(t.inicio)} – ${formatarHora(t.fim)}`
                             return (
                                 <KanbanCard
@@ -160,7 +177,10 @@ export function PainelEscala({
                                     vagas={t.vagas}
                                     sinalizarDeficit={podeAlocar}
                                     acoes={
-                                        podeAlocar && (
+                                        podeAlocar &&
+                                        (terminado ? (
+                                            <Badge cor="neutral">Turno encerrado</Badge>
+                                        ) : (
                                             <Tooltip conteudo={rotuloAlocar}>
                                                 <IconButton
                                                     aria-label={rotuloAlocar}
@@ -170,10 +190,11 @@ export function PainelEscala({
                                                         setTurnoAlvo(t)
                                                         setSelecionado([])
                                                         setErro(null)
+                                                        setConflito(null)
                                                     }}
                                                 />
                                             </Tooltip>
-                                        )
+                                        ))
                                     }
                                     detalhe={
                                         t.alocados.length > 0 ? (
@@ -197,21 +218,19 @@ export function PainelEscala({
                                                                     <Badge cor="neutral">Inscrição própria</Badge>
                                                                 )}
                                                             </span>
-                                                            {/*
-                                                              Durante `emAndamento` o
-                                                              botão fica desabilitado e a
-                                                              dica não abre: é estado
-                                                              transitório de segundos, sem
-                                                              nada a explicar (D4).
-                                                            */}
                                                             <Tooltip conteudo={rotulo} posicao="left">
                                                                 <IconButton
                                                                     aria-label={rotulo}
                                                                     icone={<UserMinus aria-hidden className="size-4" />}
                                                                     size="sm"
                                                                     variant="ghost"
-                                                                    loading={emAndamento}
-                                                                    onClick={() => remover(a.alocacaoId, a.nome)}
+                                                                    onClick={() =>
+                                                                        setARemover({
+                                                                            alocacaoId: a.alocacaoId,
+                                                                            nome: a.nome,
+                                                                            turno: t
+                                                                        })
+                                                                    }
                                                                 />
                                                             </Tooltip>
                                                         </li>
@@ -255,13 +274,18 @@ export function PainelEscala({
                             disabled={!selecionado[0]}
                             onClick={alocar}
                         >
-                            Alocar
+                            {conflito ? 'Alocar mesmo assim' : 'Alocar'}
                         </Button>
                     </>
                 }
             >
                 <div className="flex flex-col gap-4">
                     {erro && <Alert tom="danger" titulo={erro} />}
+                    {conflito && (
+                        <Alert tom="warning" titulo="Conflito de horário">
+                            {conflito} Escolha outra pessoa ou confirme para escalar nos dois turnos.
+                        </Alert>
+                    )}
 
                     {disponiveis.length === 0 ? (
                         <Alert tom="info" titulo="Nenhum voluntário disponível">
@@ -280,11 +304,34 @@ export function PainelEscala({
                                         : v.nomeCompleto
                             }))}
                             value={selecionado}
-                            onValueChange={setSelecionado}
+                            onValueChange={(valores) => {
+                                setSelecionado(valores)
+                                // O aviso vale para a pessoa escolhida, não para a próxima.
+                                setConflito(null)
+                                setErro(null)
+                            }}
                         />
                     )}
                 </div>
             </Dialog>
+
+            <ConfirmacaoDialog
+                open={aRemover !== null}
+                onOpenChange={(aberto) => !aberto && setARemover(null)}
+                titulo="Retirar da escala"
+                rotuloConfirmar="Retirar"
+                iconeConfirmar={<UserMinus className="size-4" />}
+                carregando={emAndamento}
+                onConfirmar={remover}
+            >
+                {aRemover && (
+                    <p>
+                        Retirar <strong>{aRemover.nome}</strong> do turno de {formatarData(aRemover.turno.inicio)}, das{' '}
+                        {formatarHora(aRemover.turno.inicio)} às {formatarHora(aRemover.turno.fim)}? A pessoa será
+                        avisada de que não precisa comparecer.
+                    </p>
+                )}
+            </ConfirmacaoDialog>
         </>
     )
 }

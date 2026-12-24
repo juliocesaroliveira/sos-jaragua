@@ -105,6 +105,25 @@ export const atividadeRepository: AtividadeRepository = {
         return linha?.total ?? 0
     },
 
+    async turnosSobrepostos({ participanteUserId, turno: alvo }) {
+        return db
+            .select({ titulo: atividade.titulo, inicio: turno.inicio, fim: turno.fim })
+            .from(alocacao)
+            .innerJoin(turno, eq(turno.id, alocacao.turnoId))
+            .innerJoin(atividade, eq(atividade.id, turno.atividadeId))
+            .where(
+                and(
+                    eq(alocacao.participanteUserId, participanteUserId),
+                    eq(alocacao.status, 'confirmado'),
+                    ne(atividade.status, 'cancelada'),
+                    ne(alocacao.turnoId, alvo.id),
+                    lt(turno.inicio, alvo.fim),
+                    gt(turno.fim, alvo.inicio)
+                )
+            )
+            .orderBy(turno.inicio)
+    },
+
     async alocar(entrada) {
         // `unique(turnoId, participanteUserId)` é a garantia real contra
         // alocação duplicada (BR-VOL-05); o conflito devolve lista vazia.

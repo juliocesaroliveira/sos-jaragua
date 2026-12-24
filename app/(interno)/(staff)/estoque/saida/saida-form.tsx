@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Controller, useFieldArray } from 'react-hook-form'
 import { Check, Plus, Trash2 } from 'lucide-react'
@@ -9,6 +9,7 @@ import { aplicarErrosDoServidor, quantidadePositiva, textoObrigatorio, useFormul
 import { RAIZ_LOOKUP } from '@/src/shared/query/chaves'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Button } from '@/src/shared/ui/button/button'
+import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { Formulario } from '@/src/shared/ui/formulario/formulario'
 import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
 import { Input } from '@/src/shared/ui/input/input'
@@ -17,7 +18,10 @@ import { NumberInput } from '@/src/shared/ui/number-input/number-input'
 import { RadioGroup } from '@/src/shared/ui/radio-group/radio-group'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
 import { avisar } from '@/src/shared/ui/toast/toast'
-import type { TipoSaida } from '@/src/modules/estoque/domain/item'
+import { ABREVIACAO_UNIDADE, type TipoSaida } from '@/src/modules/estoque/domain/item'
+import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
+import { linhasAcimaDoSaldo } from '@/src/modules/estoque/domain/saldo-saida'
+import type { ItemComSaldo } from '@/src/modules/estoque/presentation/queries/estoque'
 import { registrarSaida } from '@/src/modules/estoque/presentation/actions/estoque'
 import { fonteItens, fonteKits, semReceita, semSaldo } from '@/src/modules/estoque/presentation/lookups/fontes'
 
@@ -50,7 +54,7 @@ const esquemaBase = z.object({
  * significados na tela, e uma mensagem genérica obrigaria o operador a olhar o
  * rótulo para entender qual dos dois ele esqueceu.
  */
-const esquema = esquemaBase.superRefine((dados, ctx) => {
+const esquemaComReferencia = esquemaBase.superRefine((dados, ctx) => {
     dados.linhas.forEach((linha, indice) => {
         if (!linha.refId) {
             ctx.addIssue({
@@ -67,6 +71,13 @@ const CAMPOS = Object.keys(esquemaBase.shape)
 
 type DadosFormulario = z.infer<typeof esquemaBase>
 
+/** O que a tela sabe do item ou kit escolhido em cada linha. */
+type Escolha = { descricao: string; item: ItemComSaldo | null }
+
+function saldoDe(item: ItemComSaldo): string {
+    return `${formatarQuantidade(item.saldo)} ${ABREVIACAO_UNIDADE[item.unidadeMedida]}`
+}
+
 const LINHA_VAZIA = { refId: '', quantidade: '' }
 
 const VALORES_INICIAIS: DadosFormulario = {
@@ -81,11 +92,39 @@ export function SaidaForm() {
     const [erroDeficit, setErroDeficit] = useState<string | null>(null)
     const [erroGeral, setErroGeral] = useState<string | null>(null)
     /**
-     * Descrição exibida em cada linha, por `campo.id` do `useFieldArray` — o
+     * Escolha exibida em cada linha, por `campo.id` do `useFieldArray` — o
      * formulário guarda só o id do item/kit (FR-024). O `campo.id` muda a cada
      * `replace`/`reset`, então entradas antigas apenas deixam de ser lidas.
      */
-    const [descricoes, setDescricoes] = useState<Record<string, string>>({})
+    const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({})
+    /** Itens já escolhidos, por id — o esquema lê o saldo na validação, não no render. */
+    const itensRef = useRef(new Map<string, ItemComSaldo>())
+    /** Dados já validados, à espera de confirmação: a saída não tem estorno. */
+    const [pendente, setPendente] = useState<DadosFormulario | null>(null)
+    const [enviando, setEnviando] = useState(false)
+
+    /** Pedir mais que o saldo é apontado na linha, sem ida ao servidor — como no descarte. */
+    const esquema = useMemo(
+        () =>
+            esquemaComReferencia.superRefine((dados, ctx) => {
+                if (dados.tipo !== 'avulso') return
+                const itens = itensRef.current
+                const excedentes = linhasAcimaDoSaldo(
+                    dados.linhas.map((l) => ({ itemId: l.refId, quantidade: Number(l.quantidade) })),
+                    new Map([...itens].map(([id, item]) => [id, item.saldo]))
+                )
+                for (const indice of excedentes) {
+                    const item = itens.get(dados.linhas[indice].refId)
+                    if (!item) continue
+                    ctx.addIssue({
+                        code: 'custom',
+                        path: ['linhas', indice, 'quantidade'],
+                        message: `Acima do saldo de ${saldoDe(item)}.`
+                    })
+                }
+            }),
+        []
+    )
 
     /**
      * Prefixo de `id` estável entre servidor e cliente. Não se usa o `id` que o
@@ -103,7 +142,7 @@ export function SaidaForm() {
         setError,
         reset,
         watch,
-        formState: { errors, isSubmitting }
+        formState: { errors }
     } = useFormulario(esquema, { defaultValues: VALORES_INICIAIS })
 
     const { fields, append, remove, replace } = useFieldArray({ control, name: 'linhas' })
@@ -115,8 +154,19 @@ export function SaidaForm() {
         // As linhas referenciam entidades diferentes (item × kit) — recomeçar
         // evita enviar um id de kit no lugar de um id de item.
         replace([LINHA_VAZIA])
-        setDescricoes({})
+        setEscolhas({})
         setErroDeficit(null)
+    }
+
+    async function confirmar() {
+        if (!pendente) return
+        setEnviando(true)
+        try {
+            await salvar(pendente)
+        } finally {
+            setEnviando(false)
+            setPendente(null)
+        }
     }
 
     async function salvar(dados: DadosFormulario) {
@@ -156,112 +206,123 @@ export function SaidaForm() {
         avisar.sucesso('Saída registrada', 'O saldo foi deduzido do estoque.')
         // Os saldos exibidos nas sugestões e na pesquisa mudaram (contracts L-07).
         void queryClient.invalidateQueries({ queryKey: RAIZ_LOOKUP })
-        setDescricoes({})
+        setEscolhas({})
+        itensRef.current.clear()
         reset(VALORES_INICIAIS)
     }
 
     return (
-        <Formulario onSubmit={handleSubmit(salvar)} className="flex max-w-3xl flex-col gap-6">
-            {erroDeficit && (
-                <Alert tom="danger" titulo="Saída bloqueada">
-                    {erroDeficit}
-                </Alert>
-            )}
-
-            {erroGeral && <Alert tom="danger" titulo={erroGeral} />}
-
-            <Controller
-                control={control}
-                name="tipo"
-                render={({ field }) => (
-                    <RadioGroup
-                        ref={field.ref}
-                        id="tipo"
-                        label="Tipo de saída"
-                        orientacao="horizontal"
-                        opcoes={[
-                            { value: 'avulso', label: 'Itens avulsos' },
-                            { value: 'kit', label: 'Kits' }
-                        ]}
-                        value={field.value}
-                        onValueChange={(v) => trocarTipo(v, field.onChange)}
-                        erro={errors.tipo?.message}
-                    />
+        <>
+            <Formulario onSubmit={handleSubmit(setPendente)} className="flex max-w-3xl flex-col gap-6">
+                {erroDeficit && (
+                    <Alert tom="danger" titulo="Saída bloqueada">
+                        {erroDeficit}
+                    </Alert>
                 )}
-            />
 
-            <div className="flex flex-col gap-3">
-                <h2 className="text-xl font-semibold text-foreground">{tipo === 'avulso' ? 'Itens' : 'Kits'}</h2>
+                {erroGeral && <Alert tom="danger" titulo={erroGeral} />}
 
-                {/* Erro do array inteiro (nenhuma linha) — os erros de cada
+                <Controller
+                    control={control}
+                    name="tipo"
+                    render={({ field }) => (
+                        <RadioGroup
+                            ref={field.ref}
+                            id="tipo"
+                            label="Tipo de saída"
+                            orientacao="horizontal"
+                            opcoes={[
+                                { value: 'avulso', label: 'Itens avulsos' },
+                                { value: 'kit', label: 'Kits' }
+                            ]}
+                            value={field.value}
+                            onValueChange={(v) => trocarTipo(v, field.onChange)}
+                            erro={errors.tipo?.message}
+                        />
+                    )}
+                />
+
+                <div className="flex flex-col gap-3">
+                    <h2 className="text-xl font-semibold text-foreground">{tipo === 'avulso' ? 'Itens' : 'Kits'}</h2>
+
+                    {/* Erro do array inteiro (nenhuma linha) — os erros de cada
                     linha ficam abaixo dos respectivos controles. */}
-                {errors.linhas?.root?.message && <Alert tom="danger" titulo={errors.linhas.root.message} />}
+                    {errors.linhas?.root?.message && <Alert tom="danger" titulo={errors.linhas.root.message} />}
 
-                {fields.map((campo, indice) => {
-                    // Uma saída sem nenhuma linha não teria o que registrar.
-                    const ultimaLinha = fields.length === 1
-                    return (
-                        <div key={campo.id} className="flex items-start gap-2">
-                            <div className="min-w-0 flex-1">
-                                <Controller
-                                    control={control}
-                                    name={`linhas.${indice}.refId`}
-                                    render={({ field }) => {
-                                        const comum = {
-                                            ref: field.ref,
-                                            id: `ref-${idBase}-${indice}`,
-                                            obrigatorio: true,
-                                            value: field.value,
-                                            descricao: descricoes[campo.id] ?? '',
-                                            erro: errors.linhas?.[indice]?.refId?.message
-                                        }
-                                        const aoSelecionar = (id: string | null, descricao: string) => {
-                                            setDescricoes((atual) => ({ ...atual, [campo.id]: descricao }))
-                                            field.onChange(id ?? '')
-                                        }
-                                        // Mesmas regras dos selects substituídos: item sem
-                                        // saldo e kit sem receita não saem (FR-020, FR-023).
-                                        return tipo === 'avulso' ? (
-                                            <Lookup
-                                                key={`avulso-${campo.id}`}
-                                                {...comum}
-                                                label="Item"
-                                                fonte={fonteItens}
-                                                motivoIndisponivel={semSaldo}
-                                                onSelecionar={(i) => aoSelecionar(i?.id ?? null, i?.nome ?? '')}
+                    {fields.map((campo, indice) => {
+                        // Uma saída sem nenhuma linha não teria o que registrar.
+                        const ultimaLinha = fields.length === 1
+                        const escolha = escolhas[campo.id]
+                        return (
+                            <div key={campo.id} className="flex items-start gap-2">
+                                <div className="min-w-0 flex-1">
+                                    <Controller
+                                        control={control}
+                                        name={`linhas.${indice}.refId`}
+                                        render={({ field }) => {
+                                            const comum = {
+                                                ref: field.ref,
+                                                id: `ref-${idBase}-${indice}`,
+                                                obrigatorio: true,
+                                                value: field.value,
+                                                descricao: escolha?.descricao ?? '',
+                                                erro: errors.linhas?.[indice]?.refId?.message
+                                            }
+                                            const aoSelecionar = (
+                                                id: string | null,
+                                                descricao: string,
+                                                item: ItemComSaldo | null = null
+                                            ) => {
+                                                setEscolhas((atual) => ({ ...atual, [campo.id]: { descricao, item } }))
+                                                if (item) itensRef.current.set(item.id, item)
+                                                field.onChange(id ?? '')
+                                            }
+                                            // Mesmas regras dos selects substituídos: item sem
+                                            // saldo e kit sem receita não saem (FR-020, FR-023).
+                                            return tipo === 'avulso' ? (
+                                                <Lookup
+                                                    key={`avulso-${campo.id}`}
+                                                    {...comum}
+                                                    label="Item"
+                                                    apoio={
+                                                        escolha?.item ? `Saldo: ${saldoDe(escolha.item)}` : undefined
+                                                    }
+                                                    fonte={fonteItens}
+                                                    motivoIndisponivel={semSaldo}
+                                                    onSelecionar={(i) => aoSelecionar(i?.id ?? null, i?.nome ?? '', i)}
+                                                />
+                                            ) : (
+                                                <Lookup
+                                                    key={`kit-${campo.id}`}
+                                                    {...comum}
+                                                    label="Kit"
+                                                    fonte={fonteKits}
+                                                    motivoIndisponivel={semReceita}
+                                                    onSelecionar={(k) => aoSelecionar(k?.id ?? null, k?.nome ?? '')}
+                                                />
+                                            )
+                                        }}
+                                    />
+                                </div>
+                                <div className="w-32 shrink-0">
+                                    <Controller
+                                        control={control}
+                                        name={`linhas.${indice}.quantidade`}
+                                        render={({ field }) => (
+                                            <NumberInput
+                                                ref={field.ref}
+                                                id={`qtd-${idBase}-${indice}`}
+                                                label="Quantidade"
+                                                obrigatorio
+                                                min={0}
+                                                value={field.value}
+                                                onValueChange={field.onChange}
+                                                erro={errors.linhas?.[indice]?.quantidade?.message}
                                             />
-                                        ) : (
-                                            <Lookup
-                                                key={`kit-${campo.id}`}
-                                                {...comum}
-                                                label="Kit"
-                                                fonte={fonteKits}
-                                                motivoIndisponivel={semReceita}
-                                                onSelecionar={(k) => aoSelecionar(k?.id ?? null, k?.nome ?? '')}
-                                            />
-                                        )
-                                    }}
-                                />
-                            </div>
-                            <div className="w-32 shrink-0">
-                                <Controller
-                                    control={control}
-                                    name={`linhas.${indice}.quantidade`}
-                                    render={({ field }) => (
-                                        <NumberInput
-                                            ref={field.ref}
-                                            id={`qtd-${idBase}-${indice}`}
-                                            label="Quantidade"
-                                            obrigatorio
-                                            min={0}
-                                            value={field.value}
-                                            onValueChange={field.onChange}
-                                            erro={errors.linhas?.[indice]?.quantidade?.message}
-                                        />
-                                    )}
-                                />
-                            </div>
-                            {/*
+                                        )}
+                                    />
+                                </div>
+                                {/*
                               Antes o botão apenas esmaecia e ficava mudo quando
                               sobrava uma linha só. A condição é a mesma; o que
                               muda é que agora ela se explica — `inativo` mantém
@@ -273,59 +334,99 @@ export function SaidaForm() {
                               acima, e a faixa de mensagem embaixo agora pode
                               crescer.
                             */}
-                            <div className="mt-7 shrink-0">
-                                <Tooltip
-                                    conteudo={ultimaLinha ? 'A saída precisa de ao menos uma linha' : 'Remover linha'}
-                                    descricao={ultimaLinha}
-                                >
-                                    <IconButton
-                                        aria-label="Remover linha"
-                                        icone={<Trash2 aria-hidden className="size-5" />}
-                                        variant="ghost"
-                                        inativo={ultimaLinha}
-                                        onClick={() => remove(indice)}
-                                    />
-                                </Tooltip>
+                                <div className="mt-7 shrink-0">
+                                    <Tooltip
+                                        conteudo={
+                                            ultimaLinha ? 'A saída precisa de ao menos uma linha' : 'Remover linha'
+                                        }
+                                        descricao={ultimaLinha}
+                                    >
+                                        <IconButton
+                                            aria-label="Remover linha"
+                                            icone={<Trash2 aria-hidden className="size-5" />}
+                                            variant="ghost"
+                                            inativo={ultimaLinha}
+                                            onClick={() => remove(indice)}
+                                        />
+                                    </Tooltip>
+                                </div>
                             </div>
-                        </div>
-                    )
-                })}
+                        )
+                    })}
 
-                <div>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        iconeInicio={<Plus aria-hidden className="size-5" />}
-                        onClick={() => append(LINHA_VAZIA)}
-                    >
-                        Adicionar {tipo === 'avulso' ? 'item' : 'kit'}
+                    <div>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            iconeInicio={<Plus aria-hidden className="size-5" />}
+                            onClick={() => append(LINHA_VAZIA)}
+                        >
+                            Adicionar {tipo === 'avulso' ? 'item' : 'kit'}
+                        </Button>
+                    </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Input
+                        id="destino"
+                        label="Destino"
+                        obrigatorio
+                        apoio="Bairro, abrigo ou família."
+                        erro={errors.destino?.message}
+                        {...register('destino')}
+                    />
+                    <Input
+                        id="responsavel"
+                        label="Responsável pelo transporte"
+                        obrigatorio
+                        erro={errors.responsavelTransporte?.message}
+                        {...register('responsavelTransporte')}
+                    />
+                </div>
+
+                <div className="flex justify-end">
+                    <Button type="submit" size="lg" iconeInicio={<Check className="size-4" />}>
+                        Registrar saída
                     </Button>
                 </div>
-            </div>
+            </Formulario>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-                <Input
-                    id="destino"
-                    label="Destino"
-                    obrigatorio
-                    apoio="Bairro, abrigo ou família."
-                    erro={errors.destino?.message}
-                    {...register('destino')}
-                />
-                <Input
-                    id="responsavel"
-                    label="Responsável pelo transporte"
-                    obrigatorio
-                    erro={errors.responsavelTransporte?.message}
-                    {...register('responsavelTransporte')}
-                />
-            </div>
-
-            <div className="flex justify-end">
-                <Button type="submit" size="lg" iconeInicio={<Check className="size-4" />} loading={isSubmitting}>
-                    Registrar saída
-                </Button>
-            </div>
-        </Formulario>
+            <ConfirmacaoDialog
+                open={pendente !== null}
+                onOpenChange={(aberto) => !aberto && setPendente(null)}
+                titulo="Confirmar saída"
+                rotuloConfirmar="Registrar saída"
+                iconeConfirmar={<Check className="size-4" />}
+                destrutivo={false}
+                carregando={enviando}
+                onConfirmar={() => void confirmar()}
+            >
+                {pendente && (
+                    <>
+                        <ul className="flex flex-col gap-1">
+                            {pendente.linhas.map((linha, indice) => {
+                                const escolha = escolhas[fields[indice]?.id ?? '']
+                                const unidade = escolha?.item
+                                    ? ABREVIACAO_UNIDADE[escolha.item.unidadeMedida]
+                                    : 'kit(s)'
+                                return (
+                                    <li key={fields[indice]?.id ?? indice} className="flex justify-between gap-4">
+                                        <span className="min-w-0 break-words">{escolha?.descricao}</span>
+                                        <strong className="shrink-0">
+                                            {formatarQuantidade(linha.quantidade)} {unidade}
+                                        </strong>
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                        <p>
+                            Destino: <strong>{pendente.destino}</strong>. Transporte:{' '}
+                            <strong>{pendente.responsavelTransporte}</strong>.
+                        </p>
+                        <p>O saldo é deduzido na hora, e a saída não pode ser desfeita.</p>
+                    </>
+                )}
+            </ConfirmacaoDialog>
+        </>
     )
 }

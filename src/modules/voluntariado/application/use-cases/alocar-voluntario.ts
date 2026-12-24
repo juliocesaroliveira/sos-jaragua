@@ -16,6 +16,9 @@ export type EntradaAlocarVoluntario = {
     turnoId: string
     voluntarioPerfilId: string
     alocadoPor: string
+    agora: Date
+    /** A equipe viu o conflito de horário e decidiu escalar mesmo assim. */
+    aceitarConflito?: boolean
 }
 
 /**
@@ -28,6 +31,9 @@ export type EntradaAlocarVoluntario = {
  * Vagas excedentes **não** bloqueiam: `turno.vagas` é a meta que o Kanban usa
  * para sinalizar déficit (DESIGN.md §10.2), e o Coordenador precisa poder
  * escalar alguém a mais em campo sem que o sistema o impeça.
+ *
+ * Turno já terminado é recusado. Conflito de horário **avisa**: volta como
+ * `conflito_horario`, e a equipe pode repetir com `aceitarConflito`.
  */
 export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario, { alocacaoId: string }> {
     constructor(
@@ -39,7 +45,9 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
     async executar({
         turnoId,
         voluntarioPerfilId,
-        alocadoPor
+        alocadoPor,
+        agora,
+        aceitarConflito = false
     }: EntradaAlocarVoluntario): Promise<Result<{ alocacaoId: string }, DomainError>> {
         const turno = await this.atividades.buscarTurno(turnoId)
         if (!turno) return falha(new NaoEncontradoError('Turno não encontrado.'))
@@ -54,6 +62,10 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
             )
         }
 
+        if (agora.getTime() >= turno.fim.getTime()) {
+            return falha(new ValidacaoError('Este turno já terminou.'))
+        }
+
         const perfil = await this.voluntarios.buscarPorId(voluntarioPerfilId)
         if (!perfil) return falha(new NaoEncontradoError('Voluntário não encontrado.'))
         if (perfil.status !== 'aprovado') {
@@ -62,6 +74,18 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
                     campos: { voluntarioPerfilId: 'Candidatura ainda não aprovada.' }
                 })
             )
+        }
+
+        if (!aceitarConflito) {
+            const [conflito] = await this.atividades.turnosSobrepostos({ participanteUserId: perfil.userId, turno })
+            if (conflito) {
+                return falha(
+                    new DomainError(
+                        'conflito_horario',
+                        `${perfil.nomeCompleto} já está em "${conflito.titulo}", das ${formatarHora(conflito.inicio)} às ${formatarHora(conflito.fim)} de ${formatarData(conflito.inicio)}.`
+                    )
+                )
+            }
         }
 
         const alocado = await withAudit(

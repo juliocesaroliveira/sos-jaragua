@@ -137,7 +137,8 @@ export async function alterarStatusAtividade(
 const esquemaAlocar = z.object({
     atividadeId: z.uuid(),
     turnoId: z.uuid(),
-    voluntarioPerfilId: z.uuid()
+    voluntarioPerfilId: z.uuid(),
+    aceitarConflito: z.boolean().optional()
 })
 
 /** BR-VOL-05 — vincula um voluntário aprovado a um turno. */
@@ -155,7 +156,9 @@ export async function alocarVoluntario(
         useCase.executar({
             turnoId: parse.data.turnoId,
             voluntarioPerfilId: parse.data.voluntarioPerfilId,
-            alocadoPor: ator.userId
+            alocadoPor: ator.userId,
+            agora: new Date(),
+            aceitarConflito: parse.data.aceitarConflito
         })
     )
 

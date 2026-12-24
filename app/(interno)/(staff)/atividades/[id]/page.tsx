@@ -42,6 +42,7 @@ async function Painel({ params, searchParams }: Props) {
             voluntarios={voluntarios}
             habilidades={habilidades}
             habilidadeSelecionada={habilidade}
+            agora={new Date().toISOString()}
         />
     )
 }

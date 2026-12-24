@@ -1,3 +1,4 @@
+import { falha, DomainError, type Result } from '@/src/shared/kernel'
 import type { UsuarioRepository } from '@/src/modules/identidade/application/ports/usuario-repository'
 import type { CandidaturaValidada } from '../../domain/candidatura'
 
@@ -6,6 +7,25 @@ import type { CandidaturaValidada } from '../../domain/candidatura'
  * contrato; `infrastructure/drizzle` implementa. Nenhum caso de uso importa
  * Drizzle diretamente.
  */
+
+/**
+ * Duas pessoas podem ter a mesma candidatura aberta na fila: a segunda decisão
+ * não pode sobrepor a primeira nem avisar o candidato de novo.
+ */
+export class CandidaturaJaDecididaError extends DomainError {
+    static readonly CODIGO = 'candidatura_ja_decidida'
+
+    constructor() {
+        super(CandidaturaJaDecididaError.CODIGO, 'Outra pessoa já decidiu esta candidatura.')
+        this.name = 'CandidaturaJaDecididaError'
+    }
+}
+
+/** Traduz só a decisão concorrente; qualquer outra falha continua subindo. */
+export function recusaSeJaDecidida(erro: unknown): Result<never, DomainError> {
+    if (erro instanceof CandidaturaJaDecididaError) return falha(erro)
+    throw erro
+}
 
 export type StatusVoluntario = 'pendente' | 'aprovado' | 'rejeitado'
 
@@ -79,9 +99,12 @@ export interface VoluntarioRepository {
      */
     anonimizarPerfil(userId: string): Promise<{ perfilId: string } | null>
 
-    /** Transição de status da triagem, dentro de uma transação. */
-    aprovar(entrada: { perfilId: string; aprovadoPor: string }): Promise<void>
-    rejeitar(entrada: { perfilId: string; aprovadoPor: string; motivo: string }): Promise<void>
+    /**
+     * Transição de status da triagem. Só altera candidatura **pendente**, na
+     * própria escrita; `false` quando outra decisão chegou antes.
+     */
+    aprovar(entrada: { perfilId: string; aprovadoPor: string }): Promise<boolean>
+    rejeitar(entrada: { perfilId: string; aprovadoPor: string; motivo: string }): Promise<boolean>
 }
 
 /**

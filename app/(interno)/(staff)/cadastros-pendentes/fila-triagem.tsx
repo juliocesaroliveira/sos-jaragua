@@ -7,6 +7,7 @@ import { aplicarErrosDoServidor, textoObrigatorio, useFormulario } from '@/src/s
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
+import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { Formulario } from '@/src/shared/ui/formulario/formulario'
 import { Textarea } from '@/src/shared/ui/textarea/textarea'
@@ -43,6 +44,7 @@ export function FilaTriagem({ candidaturas }: { candidaturas: CandidaturaPendent
     const [emAndamento, iniciarTransicao] = useTransition()
     const [detalhe, setDetalhe] = useState<CandidaturaPendente | null>(null)
     const [aRejeitar, setARejeitar] = useState<CandidaturaPendente | null>(null)
+    const [aAprovar, setAAprovar] = useState<CandidaturaPendente | null>(null)
     const [erroGeral, setErroGeral] = useState<string | null>(null)
 
     const {
@@ -61,10 +63,14 @@ export function FilaTriagem({ candidaturas }: { candidaturas: CandidaturaPendent
         reset({ motivo: '' })
     }, [aRejeitar, reset])
 
-    function aprovar(candidatura: CandidaturaPendente) {
+    function aprovar() {
+        if (!aAprovar) return
+        const candidatura = aAprovar
         iniciarTransicao(async () => {
             const resultado = await aprovarCandidatura({ perfilId: candidatura.id })
+            setAAprovar(null)
             if (!resultado.ok) {
+                if (resultado.erro.codigo === 'candidatura_ja_decidida') setDetalhe(null)
                 avisar.erro('Não foi possível aprovar', resultado.erro.mensagem)
                 return
             }
@@ -80,6 +86,14 @@ export function FilaTriagem({ candidaturas }: { candidaturas: CandidaturaPendent
         iniciarTransicao(async () => {
             const resultado = await rejeitarCandidatura({ perfilId: aRejeitar.id, motivo: dados.motivo })
             if (!resultado.ok) {
+                // A candidatura saiu da fila: o diálogo ficaria falando de algo
+                // que não está mais na tela.
+                if (resultado.erro.codigo === 'candidatura_ja_decidida') {
+                    avisar.erro('Não foi possível rejeitar', resultado.erro.mensagem)
+                    setARejeitar(null)
+                    setDetalhe(null)
+                    return
+                }
                 const { mensagemGeral } = aplicarErrosDoServidor({
                     erro: resultado.erro,
                     camposConhecidos: CAMPOS,
@@ -129,11 +143,7 @@ export function FilaTriagem({ candidaturas }: { candidaturas: CandidaturaPendent
                             >
                                 Ver detalhes
                             </Button>
-                            <Button
-                                iconeInicio={<Check className="size-4" />}
-                                loading={emAndamento}
-                                onClick={() => aprovar(c)}
-                            >
+                            <Button iconeInicio={<Check className="size-4" />} onClick={() => setAAprovar(c)}>
                                 Aprovar
                             </Button>
                             <Button
@@ -166,11 +176,7 @@ export function FilaTriagem({ candidaturas }: { candidaturas: CandidaturaPendent
                             >
                                 Rejeitar
                             </Button>
-                            <Button
-                                iconeInicio={<Check className="size-4" />}
-                                loading={emAndamento}
-                                onClick={() => aprovar(detalhe)}
-                            >
+                            <Button iconeInicio={<Check className="size-4" />} onClick={() => setAAprovar(detalhe)}>
                                 Aprovar
                             </Button>
                         </>
@@ -246,6 +252,22 @@ export function FilaTriagem({ candidaturas }: { candidaturas: CandidaturaPendent
                     </dl>
                 )}
             </Dialog>
+
+            <ConfirmacaoDialog
+                open={aAprovar !== null}
+                onOpenChange={(aberto) => !aberto && setAAprovar(null)}
+                titulo="Aprovar candidatura"
+                rotuloConfirmar="Aprovar"
+                iconeConfirmar={<Check className="size-4" />}
+                destrutivo={false}
+                carregando={emAndamento}
+                onConfirmar={aprovar}
+            >
+                <p>
+                    Aprovar <strong>{aAprovar?.nomeCompleto}</strong>? A pessoa vira voluntária, é avisada e já pode ser
+                    escalada. Esta decisão não pode ser desfeita pela tela.
+                </p>
+            </ConfirmacaoDialog>
 
             <Dialog
                 open={aRejeitar !== null}

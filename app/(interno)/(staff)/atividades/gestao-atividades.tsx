@@ -3,12 +3,13 @@
 import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
 import { Controller } from 'react-hook-form'
-import { ClipboardList, MoreVertical, Plus, X } from 'lucide-react'
+import { Check, ClipboardList, MoreVertical, Plus, X } from 'lucide-react'
 import { z } from '@/src/shared/validacao/zod-ptbr'
 import { aplicarErrosDoServidor, textoObrigatorio, useFormulario } from '@/src/shared/formulario'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge, COR_STATUS_ATIVIDADE, ROTULO_STATUS_ATIVIDADE } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
+import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { Formulario } from '@/src/shared/ui/formulario/formulario'
 import { Input } from '@/src/shared/ui/input/input'
@@ -68,6 +69,11 @@ export function GestaoAtividades({
 }) {
     const [emAndamento, iniciarTransicao] = useTransition()
     const [criando, setCriando] = useState(false)
+    /** Mudança de status que avisa as pessoas escaladas, à espera de confirmação. */
+    const [aConfirmar, setAConfirmar] = useState<{
+        atividade: LinhaAtividade
+        status: 'aberta' | 'cancelada'
+    } | null>(null)
 
     const [erro, setErro] = useState<string | null>(null)
 
@@ -118,6 +124,7 @@ export function GestaoAtividades({
     function mudarStatus(id: string, status: 'aberta' | 'encerrada' | 'cancelada') {
         iniciarTransicao(async () => {
             const resultado = await alterarStatusAtividade({ id, status })
+            setAConfirmar(null)
             if (!resultado.ok) {
                 avisar.erro('Não foi possível alterar', resultado.erro.mensagem)
                 return
@@ -211,13 +218,17 @@ export function GestaoAtividades({
                                                     label: 'Cancelar atividade',
                                                     destrutivo: true,
                                                     disabled: a.status === 'cancelada',
-                                                    onSelect: () => mudarStatus(a.id, 'cancelada')
+                                                    onSelect: () => setAConfirmar({ atividade: a, status: 'cancelada' })
                                                 },
                                                 {
                                                     value: 'reabrir',
                                                     label: 'Reabrir',
                                                     disabled: a.status === 'aberta',
-                                                    onSelect: () => mudarStatus(a.id, 'aberta')
+                                                    // Só a volta de um cancelamento avisa alguém.
+                                                    onSelect: () =>
+                                                        a.status === 'cancelada'
+                                                            ? setAConfirmar({ atividade: a, status: 'aberta' })
+                                                            : mudarStatus(a.id, 'aberta')
                                                 }
                                             ]}
                                         />
@@ -228,6 +239,32 @@ export function GestaoAtividades({
                     })}
                 </ul>
             )}
+
+            <ConfirmacaoDialog
+                open={aConfirmar !== null}
+                onOpenChange={(aberto) => !aberto && setAConfirmar(null)}
+                titulo={aConfirmar?.status === 'aberta' ? 'Reabrir atividade' : 'Cancelar atividade'}
+                rotuloConfirmar={aConfirmar?.status === 'aberta' ? 'Reabrir' : 'Cancelar atividade'}
+                iconeConfirmar={aConfirmar?.status === 'aberta' ? <Check className="size-4" /> : undefined}
+                destrutivo={aConfirmar?.status !== 'aberta'}
+                carregando={emAndamento}
+                onConfirmar={() => aConfirmar && mudarStatus(aConfirmar.atividade.id, aConfirmar.status)}
+            >
+                {aConfirmar && (
+                    <>
+                        <p>
+                            <strong>{aConfirmar.atividade.titulo}</strong>, em {aConfirmar.atividade.local}:{' '}
+                            {aConfirmar.atividade.vagasPreenchidas} de {aConfirmar.atividade.vagasTotais} vagas
+                            preenchidas.
+                        </p>
+                        <p>
+                            {aConfirmar.status === 'aberta'
+                                ? 'Quem estiver em turno que ainda não terminou será avisado de que a escala continua valendo.'
+                                : 'Quem estiver em turno que ainda não terminou será avisado de que não precisa comparecer.'}
+                        </p>
+                    </>
+                )}
+            </ConfirmacaoDialog>
 
             <Dialog
                 open={criando}

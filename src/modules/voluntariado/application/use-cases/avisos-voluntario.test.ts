@@ -20,7 +20,7 @@ function servico() {
 
 describe('RejeitarCandidaturaUseCase', () => {
     function montar(status: 'pendente' | 'aprovado' | 'rejeitado' = 'pendente') {
-        const rejeitar = vi.fn(async () => {})
+        const rejeitar = vi.fn(async () => true)
         const voluntarios = {
             buscarPorId: vi.fn(async () => ({ id: 'p1', userId: 'u1', nomeCompleto: 'Ana Souza', cpf: '', status })),
             rejeitar
