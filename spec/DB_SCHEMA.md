@@ -570,7 +570,8 @@ pela Danger Zone e são recriadas se faltarem.
 
 `UNIQUE (turno_id, participante_user_id) WHERE participante_user_id <> 'sistema-usuario-removido'`.
 Dois usuários apagados do mesmo turno passam a apontar para o mesmo registro padrão, e o índice
-cheio recusaria a segunda alocação. Nenhum `ON CONFLICT` usa este índice.
+cheio recusaria a segunda alocação. `ON CONFLICT` sobre essas colunas precisa repetir o predicado
+(`targetWhere`), como literal; sem isso o Postgres recusa o comando (42P10).
 
 ### `audit_logs.manutencao` (Mongo)
 

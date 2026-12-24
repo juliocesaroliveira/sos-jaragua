@@ -159,6 +159,31 @@ describe('inscreverComTrava (integração)', () => {
     })
 })
 
+describe('alocar (integração)', () => {
+    function alocar(turnoId: string, participanteUserId: string, alocadoPor: string) {
+        return atividadeRepository.alocar({
+            turnoId,
+            participanteUserId,
+            voluntarioPerfilId: null,
+            alocadoPor,
+            origem: 'gestao'
+        })
+    }
+
+    it('a equipe aloca, a repetição devolve null e o cancelamento permite realocar na mesma linha', async () => {
+        const [turnoId] = await criarAtividade([{ inicioH: 24, vagas: 5 }])
+        const pessoa = await criarUsuario()
+        const gestor = await criarUsuario()
+
+        const primeira = await alocar(turnoId, pessoa, gestor)
+        expect(primeira).not.toBeNull()
+        expect(await alocar(turnoId, pessoa, gestor)).toBeNull()
+
+        await atividadeRepository.cancelarAlocacao(primeira!.alocacaoId)
+        expect(await alocar(turnoId, pessoa, gestor)).toEqual(primeira)
+    })
+})
+
 describe('migração 0004 — backfill de participante_user_id', () => {
     it('toda alocação com perfil aponta para o user do próprio perfil', async () => {
         const [divergentes] = await db

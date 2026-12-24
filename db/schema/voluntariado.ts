@@ -235,8 +235,8 @@ export const alocacao = pgTable(
         // Parcial (026-danger-zone-admin, research D5): quando a Danger Zone
         // apaga usuários preservando o histórico, as alocações deles passam a
         // apontar para "Usuário removido". Dois usuários apagados do mesmo turno
-        // colidiriam aqui e a ação inteira falharia. O índice não é alvo de
-        // `ON CONFLICT` em nenhum caminho, então a exceção não muda as telas.
+        // colidiriam aqui e a ação inteira falharia. Todo `ON CONFLICT`
+        // sobre estas colunas precisa repetir o predicado em `targetWhere`.
         // O literal é `REGISTROS_SISTEMA.usuario` — o schema não importa de `src/`.
         uniqueIndex('alocacao_turno_participante_idx')
             .on(t.turnoId, t.participanteUserId)
