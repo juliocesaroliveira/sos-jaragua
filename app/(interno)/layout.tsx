@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { exigirSessao } from '@/src/shared/auth/sessao'
-import { QueryProvider } from '@/src/shared/query'
 import { ShellAutenticado } from '../_shell/shell-autenticado'
 
 /**
@@ -20,8 +19,9 @@ import { ShellAutenticado } from '../_shell/shell-autenticado'
  * encontrado da raiz também precisa dela (specs/003-not-found-page).
  *
  * 3. **Cache de dados no cliente** — `QueryProvider` (TanStack Query) serve as
- *    listagens paginadas server-side (007-datatable-server-pagination). Fica
- *    aqui e não no layout raiz porque `/login` não pagina nada.
+ *    listagens paginadas server-side (007-datatable-server-pagination). Vem
+ *    dentro do `ShellAutenticado`, e não do layout raiz, porque `/login` não
+ *    pagina nada.
  *
  * A área é inteiramente por-usuário: o gate lê a sessão (cookies + banco) e
  * pode redirecionar antes de qualquer render. Não há shell estático a
@@ -33,9 +33,5 @@ export const instant = false
 export default async function InternoLayout({ children }: { children: ReactNode }) {
     const ator = await exigirSessao()
 
-    return (
-        <QueryProvider>
-            <ShellAutenticado ator={ator}>{children}</ShellAutenticado>
-        </QueryProvider>
-    )
+    return <ShellAutenticado ator={ator}>{children}</ShellAutenticado>
 }
