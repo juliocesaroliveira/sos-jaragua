@@ -2,6 +2,7 @@ import { DomainError, NaoEncontradoError, falha, ok, type Result, type UseCase }
 import { withAudit } from '@/src/modules/auditoria'
 import type { Notificacao, NotificacaoService } from '@/src/modules/notificacoes/application/ports/notificacao-service'
 import { MENSAGEM_NAO_ELEGIVEL, podeSeInscrever, validarDesistencia } from '../../domain/inscricao'
+import { avisoSemLembrete } from '../../domain/lembrete'
 import type { Atividade, AtividadeRepository, ResultadoInscricao, Turno } from '../ports/atividade-repository'
 import type { VoluntarioRepository } from '../ports/voluntario-repository'
 
@@ -78,7 +79,7 @@ export class InscreverEmTurnoUseCase implements UseCase<EntradaInscreverEmTurno,
                 evento: 'atividade_atribuida',
                 destinatarioUserId: participanteUserId,
                 titulo: 'Nova atividade atribuída',
-                mensagem: `Você foi escalado para "${atividade.titulo}" em ${atividade.local}, das ${formatarHora(turno.inicio)} às ${formatarHora(turno.fim)} de ${formatarData(turno.inicio)}.`,
+                mensagem: `Você foi escalado para "${atividade.titulo}" em ${atividade.local}, das ${formatarHora(turno.inicio)} às ${formatarHora(turno.fim)} de ${formatarData(turno.inicio)}.${avisoSemLembrete(turno.inicio, agora)}`,
                 contexto
             },
             avisoParaGestao(atividade, turno, `${nome} se inscreveu no turno`, 'Nova inscrição em turno', contexto)

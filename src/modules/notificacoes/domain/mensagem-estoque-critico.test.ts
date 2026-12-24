@@ -7,6 +7,7 @@ import { mensagemEstoqueCritico, type ItemCritico } from './mensagem-estoque-cri
  * acessa o banco, para que a regra do texto tenha teste unitário (Princípio III).
  */
 const critico = (nome: string, limiar = 1, unidadeMedida: ItemCritico['unidadeMedida'] = 'unidade'): ItemCritico => ({
+    id: nome,
     nome,
     saldo: 0,
     limiar,
@@ -19,7 +20,7 @@ describe('mensagemEstoqueCritico', () => {
     })
 
     it('com um item, cita o mínimo e usa "atingiu"', () => {
-        const alerta = mensagemEstoqueCritico([{ nome: 'Arroz', saldo: 19, limiar: 20, unidadeMedida: 'kg' }])
+        const alerta = mensagemEstoqueCritico([{ id: 'a', nome: 'Arroz', saldo: 19, limiar: 20, unidadeMedida: 'kg' }])
 
         expect(alerta?.titulo).toBe('Estoque crítico')
         expect(alerta?.mensagem).toBe('Arroz (mín. 20 kg) atingiu o estoque mínimo de segurança.')
@@ -61,6 +62,6 @@ describe('mensagemEstoqueCritico', () => {
         const alerta = mensagemEstoqueCritico(itens)
 
         expect(alerta?.contexto.itens).toHaveLength(7)
-        expect(alerta?.contexto.itens[6]).toEqual({ nome: 'G', saldo: 6, limiar: 7 })
+        expect(alerta?.contexto.itens[6]).toEqual({ id: 'G', nome: 'G', saldo: 6, limiar: 7 })
     })
 })

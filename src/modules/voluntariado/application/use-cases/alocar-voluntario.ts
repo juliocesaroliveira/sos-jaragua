@@ -9,6 +9,7 @@ import {
 } from '@/src/shared/kernel'
 import { withAudit } from '@/src/modules/auditoria'
 import type { NotificacaoService } from '@/src/modules/notificacoes/application/ports/notificacao-service'
+import { avisoSemLembrete } from '../../domain/lembrete'
 import type { AtividadeRepository } from '../ports/atividade-repository'
 import type { VoluntarioRepository } from '../ports/voluntario-repository'
 
@@ -129,7 +130,7 @@ export class AlocarVoluntarioUseCase implements UseCase<EntradaAlocarVoluntario,
             evento: 'atividade_atribuida',
             destinatarioUserId: perfil.userId,
             titulo: 'Nova atividade atribuída',
-            mensagem: `Você foi escalado para "${atividade.titulo}" em ${atividade.local}, das ${formatarHora(turno.inicio)} às ${formatarHora(turno.fim)} de ${formatarData(turno.inicio)}.`,
+            mensagem: `Você foi escalado para "${atividade.titulo}" em ${atividade.local}, das ${formatarHora(turno.inicio)} às ${formatarHora(turno.fim)} de ${formatarData(turno.inicio)}.${avisoSemLembrete(turno.inicio, agora)}`,
             contexto: { atividadeId: atividade.id, turnoId, alocacaoId: alocado.alocacaoId }
         })
 

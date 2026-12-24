@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, eq, gte, inArray } from 'drizzle-orm'
 import { db } from '@/src/shared/db/postgres'
+import type { Role } from '@/src/shared/auth/roles'
 import { user } from '@/db/schema/identidade'
 import { notificacao } from '@/db/schema/notificacoes'
 import {
@@ -10,7 +11,9 @@ import {
 } from '@/src/shared/config/limiares-alerta'
 import { itensCriticos, type UnidadeMedida } from '@/src/modules/estoque/domain'
 import { notificacaoService } from '../../infrastructure'
+import { kitsAcimaDoLimiar, mensagemDeficit, type KitComDemanda } from '../../domain/mensagem-deficit'
 import { mensagemEstoqueCritico } from '../../domain/mensagem-estoque-critico'
+import { aindaNaoAlertados } from '../../domain/repeticao-alerta'
 import type { EventoNotificacao } from '../ports/notificacao-service'
 
 /**
@@ -23,31 +26,30 @@ import type { EventoNotificacao } from '../ports/notificacao-service'
  * fila — várias consultas e, às vezes, INSERTs por página aberta, mesmo sem
  * nada ter mudado.
  *
- * Idempotência: uma notificação por "condição ativa". Reemitimos o mesmo alerta
- * só depois de `JANELA_REEMISSAO_HORAS` — sem isso, cada refresh de dashboard
- * criaria uma linha nova e o sino viraria ruído.
+ * Idempotência: uma notificação por "condição ativa", que nos alertas de estoque
+ * e de déficit é **cada item ou kit** (`domain/repeticao-alerta.ts`). A mesma
+ * condição só volta a avisar depois de `JANELA_REEMISSAO_HORAS`.
  */
 const JANELA_REEMISSAO_HORAS = 12
 
-/**
- * Coordenadores e administradores ativos — destinatários dos três alertas.
- * Quem avalia mais de um alerta de uma vez busca a lista uma vez só e a repassa.
- */
-export async function coordenadoresAtivos(): Promise<string[]> {
+const ROLES_GESTAO: readonly Role[] = ['coordenador', 'administrador']
+/** O déficit também vai para a Defesa Civil, dona dos números da crise (BRD §6). */
+const ROLES_DEFICIT: readonly Role[] = ['membro_defesa_civil', ...ROLES_GESTAO]
+
+async function ativosComPapel(roles: readonly Role[]): Promise<string[]> {
     const linhas = await db
         .select({ id: user.id })
         .from(user)
-        .where(and(inArray(user.role, ['coordenador', 'administrador']), eq(user.ativo, true)))
+        .where(and(inArray(user.role, [...roles]), eq(user.ativo, true)))
     return linhas.map((l) => l.id)
 }
 
-/** `true` quando o alerta já foi emitido dentro da janela de reemissão. */
-async function alertaRecente(evento: EventoNotificacao, destinatarios: string[]): Promise<boolean> {
-    if (destinatarios.length === 0) return true
-
+/** Contextos dos alertas deste tipo emitidos dentro da janela de reemissão. */
+async function alertasRecentes(evento: EventoNotificacao, destinatarios: string[]) {
     const desde = new Date(Date.now() - JANELA_REEMISSAO_HORAS * 60 * 60 * 1000)
-    const [existente] = await db
-        .select({ id: notificacao.id })
+    const linhas = await db
+        // Um alerta vira uma linha por destinatário, todas com o mesmo contexto.
+        .selectDistinct({ contexto: notificacao.contexto })
         .from(notificacao)
         .where(
             and(
@@ -56,29 +58,20 @@ async function alertaRecente(evento: EventoNotificacao, destinatarios: string[])
                 gte(notificacao.criadoEm, desde)
             )
         )
-        .limit(1)
-
-    return Boolean(existente)
+    return linhas.map((l) => l.contexto)
 }
 
 async function emitir(
     evento: EventoNotificacao,
-    titulo: string,
-    mensagem: string,
-    contexto: Record<string, unknown>,
-    destinatariosConhecidos?: string[]
+    destinatarios: string[],
+    alerta: { titulo: string; mensagem: string; contexto: Record<string, unknown> }
 ) {
-    const destinatarios = destinatariosConhecidos ?? (await coordenadoresAtivos())
-    if (await alertaRecente(evento, destinatarios)) return
-
     await notificacaoService.enviarEmLote(
         destinatarios.map((userId) => ({
             evento,
             destinatarioUserId: userId,
-            titulo,
-            mensagem,
-            contexto,
-            // Alertas de coordenador são "Plataforma (Alerta)" no BRD §6 —
+            ...alerta,
+            // Alertas da gestão são "Plataforma (Alerta)" no BRD §6 —
             // mandá-los por e-mail a cada 12h seria ruído.
             canais: ['plataforma' as const]
         }))
@@ -86,37 +79,32 @@ async function emitir(
 }
 
 /** "Existem X cadastros de voluntários aguardando aprovação." */
-export async function avaliarCadastrosAcumulados(pendentes: number, destinatarios?: string[]): Promise<void> {
+export async function avaliarCadastrosAcumulados(pendentes: number): Promise<void> {
     const limiar = limiarCadastrosPendentes()
     if (pendentes < limiar) return
 
-    await emitir(
-        'cadastros_acumulados',
-        'Cadastros aguardando triagem',
-        `Existem ${pendentes} cadastros de voluntários aguardando aprovação.`,
-        { pendentes, limiar },
-        destinatarios
-    )
+    const destinatarios = await ativosComPapel(ROLES_GESTAO)
+    if (destinatarios.length === 0) return
+    if ((await alertasRecentes('cadastros_acumulados', destinatarios)).length > 0) return
+
+    await emitir('cadastros_acumulados', destinatarios, {
+        titulo: 'Cadastros aguardando triagem',
+        mensagem: `Existem ${pendentes} cadastros de voluntários aguardando aprovação.`,
+        contexto: { pendentes, limiar }
+    })
 }
 
-/** "A capacidade de montagem de kits está X% abaixo da demanda." */
-export async function avaliarDeficitAtendimento(
-    necessarios: number,
-    possiveis: number,
-    destinatarios?: string[]
-): Promise<void> {
-    if (necessarios <= 0) return
+/** "A capacidade de montagem de [Kit] está X% abaixo da demanda." */
+export async function avaliarDeficitAtendimento(kits: KitComDemanda[]): Promise<void> {
+    const emDeficit = kitsAcimaDoLimiar(kits, limiarDeficitPercentual())
+    if (emDeficit.length === 0) return
 
-    const deficitPercentual = Math.round(((necessarios - possiveis) / necessarios) * 100)
-    if (deficitPercentual < limiarDeficitPercentual()) return
+    const destinatarios = await ativosComPapel(ROLES_DEFICIT)
+    if (destinatarios.length === 0) return
 
-    await emitir(
-        'deficit_atendimento',
-        'Déficit de atendimento',
-        `A capacidade de montagem de kits está ${deficitPercentual}% abaixo da demanda de vítimas.`,
-        { necessarios, possiveis, deficitPercentual },
-        destinatarios
-    )
+    const recentes = await alertasRecentes('deficit_atendimento', destinatarios)
+    const alerta = mensagemDeficit(aindaNaoAlertados(emDeficit, recentes, 'kits'))
+    if (alerta) await emitir('deficit_atendimento', destinatarios, alerta)
 }
 
 /**
@@ -124,16 +112,19 @@ export async function avaliarDeficitAtendimento(
  *
  * O mínimo é **por item** (`item.estoque_minimo`), com o padrão global
  * `ALERTA_ESTOQUE_MINIMO` para os itens sem mínimo próprio (feature 020, Q3).
- * Esta função só compõe: `itensCriticos` (regra, `estoque/domain`) →
- * `mensagemEstoqueCritico` (texto, `notificacoes/domain`) → `emitir`. As duas
- * primeiras são puras e têm teste unitário.
+ * Esta função só compõe regras puras, com teste unitário: `itensCriticos` →
+ * `aindaNaoAlertados` → `mensagemEstoqueCritico`.
  */
 export async function avaliarEstoqueCritico(
-    itens: { nome: string; saldo: number; estoqueMinimo: number | null; unidadeMedida: UnidadeMedida }[],
-    destinatarios?: string[]
+    itens: { id: string; nome: string; saldo: number; estoqueMinimo: number | null; unidadeMedida: UnidadeMedida }[]
 ): Promise<void> {
-    const alerta = mensagemEstoqueCritico(itensCriticos(itens, limiarEstoqueMinimoGlobal()))
-    if (!alerta) return
+    const criticos = itensCriticos(itens, limiarEstoqueMinimoGlobal())
+    if (criticos.length === 0) return
 
-    await emitir('estoque_critico', alerta.titulo, alerta.mensagem, alerta.contexto, destinatarios)
+    const destinatarios = await ativosComPapel(ROLES_GESTAO)
+    if (destinatarios.length === 0) return
+
+    const recentes = await alertasRecentes('estoque_critico', destinatarios)
+    const alerta = mensagemEstoqueCritico(aindaNaoAlertados(criticos, recentes, 'itens'))
+    if (alerta) await emitir('estoque_critico', destinatarios, alerta)
 }

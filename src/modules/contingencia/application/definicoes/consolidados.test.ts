@@ -105,6 +105,7 @@ describe('R-14 Evolução da crise', () => {
                 atualizadoEm: new Date('2026-10-01T15:00:00Z'),
                 totalFamiliasAfetadas: 100,
                 totalPessoasAfetadas: 350,
+                totalPessoasDesabrigadas: null,
                 familiasAnterior: null,
                 pessoasAnterior: null,
                 atualizadoPorId: 'u-1'
@@ -114,6 +115,7 @@ describe('R-14 Evolução da crise', () => {
                 atualizadoEm: new Date('2026-10-02T15:00:00Z'),
                 totalFamiliasAfetadas: 90,
                 totalPessoasAfetadas: 400,
+                totalPessoasDesabrigadas: 80,
                 familiasAnterior: 100,
                 pessoasAnterior: 350,
                 atualizadoPorId: 'u-1'
@@ -122,8 +124,8 @@ describe('R-14 Evolução da crise', () => {
 
         const resultado = await pagina('evolucao-crise')
         expect(resultado.rows.map((r) => r.celulas)).toEqual([
-            ['01/10/2026, 12:00', 100, null, 350, null, 'Maria Souza'],
-            ['02/10/2026, 12:00', 90, -10, 400, 50, 'Maria Souza']
+            ['01/10/2026, 12:00', 100, null, 350, null, null, 'Maria Souza'],
+            ['02/10/2026, 12:00', 90, -10, 400, 50, 80, 'Maria Souza']
         ])
     })
 })
@@ -145,7 +147,7 @@ describe('R-15 Demanda × capacidade de kits', () => {
             ...extra
         })
         projecaoAtual.mockResolvedValue({
-            crise: { totalFamiliasAfetadas: 100, totalPessoasAfetadas: 350 },
+            crise: { totalFamiliasAfetadas: 100, totalPessoasAfetadas: 350, totalPessoasDesabrigadas: 80 },
             kits: [kit('Higiene', {}), kit('Inativo', { ativo: false }), kit('Sem métrica', { baseDemanda: null })],
             kitsEmDeficit: 1
         })
@@ -155,6 +157,7 @@ describe('R-15 Demanda × capacidade de kits', () => {
         expect(resultado.resumo).toEqual([
             { rotulo: 'Famílias afetadas', valor: 100 },
             { rotulo: 'Pessoas afetadas', valor: 350 },
+            { rotulo: 'Pessoas desabrigadas', valor: 80 },
             { rotulo: 'Kits em déficit', valor: 1 }
         ])
     })

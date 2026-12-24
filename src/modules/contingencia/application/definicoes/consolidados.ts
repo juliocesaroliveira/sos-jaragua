@@ -10,7 +10,7 @@ import {
 } from '@/src/modules/estoque/presentation/queries/relatorios'
 import { ROTULO_BASE_DEMANDA } from '@/src/modules/logistica/domain/projecao'
 import { projecaoAtual } from '@/src/modules/logistica/presentation/queries/dashboard'
-import type { ProjecaoKit } from '@/src/modules/logistica/application/use-cases/projetar-demanda'
+import { comDemanda, type ProjecaoKit } from '@/src/modules/logistica/application/use-cases/projetar-demanda'
 import {
     contarEvolucaoCrise,
     evolucaoCriseRelatorio,
@@ -137,6 +137,7 @@ const evolucaoCrise = definirRelatorio({
             valor: (l) => variacao(l.totalPessoasAfetadas, l.pessoasAnterior),
             largura: 18
         },
+        { cabecalho: 'Pessoas desabrigadas', valor: (l) => l.totalPessoasDesabrigadas, largura: 22 },
         { cabecalho: 'Atualizado por', valor: (l) => l.atualizadoPor, largura: 28 }
     ],
     contar: (c) => contarEvolucaoCrise(intervaloDe(c)),
@@ -151,7 +152,7 @@ const evolucaoCrise = definirRelatorio({
 // -- R-15 Demanda × capacidade de kits ---------------------------------------------
 
 /**
- * Kits ativos com métrica configurada — os mesmos que o Painel soma no topo
+ * Kits ativos com métrica configurada — os mesmos que o Painel conta no topo
  * (FR-030). `projecaoAtual` é o mesmo caso de uso do Painel, sem o cache: o
  * relatório é do momento (SC-007).
  */
@@ -159,14 +160,15 @@ async function kitsComMetrica(): Promise<{
     kits: ProjecaoKit[]
     familias: number
     pessoas: number
+    desabrigadas: number | null
     emDeficit: number
 }> {
     const projecao = await projecaoAtual()
-    const kits = projecao.kits.filter((k) => k.ativo && k.baseDemanda !== null)
     return {
-        kits,
+        kits: comDemanda(projecao.kits),
         familias: projecao.crise.totalFamiliasAfetadas,
         pessoas: projecao.crise.totalPessoasAfetadas,
+        desabrigadas: projecao.crise.totalPessoasDesabrigadas,
         emDeficit: projecao.kitsEmDeficit
     }
 }
@@ -191,10 +193,11 @@ const demandaKits = definirRelatorio({
     contar: async () => (await kitsComMetrica()).kits.length,
     carregar: async (_c, janela) => recortar((await kitsComMetrica()).kits, janela),
     async resumo() {
-        const { familias, pessoas, emDeficit } = await kitsComMetrica()
+        const { familias, pessoas, desabrigadas, emDeficit } = await kitsComMetrica()
         return [
             { rotulo: 'Famílias afetadas', valor: familias },
             { rotulo: 'Pessoas afetadas', valor: pessoas },
+            { rotulo: 'Pessoas desabrigadas', valor: desabrigadas ?? 'Não informado' },
             { rotulo: 'Kits em déficit', valor: emDeficit }
         ]
     },

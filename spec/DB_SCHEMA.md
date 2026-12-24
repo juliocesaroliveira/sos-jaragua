@@ -321,6 +321,7 @@ para esta entidade.
 | `id`                    | uuid, pk             |             |        |
 | `totalFamiliasAfetadas` | integer              | Sim         |        |
 | `totalPessoasAfetadas`  | integer              | Sim         |        |
+| `totalPessoasDesabrigadas` | integer, nullable | Não         | Nulo = não informado; base de `por_pessoa_desabrigada` |
 | `atualizadoPor`         | uuid, fk → `user.id` | Sim         |        |
 | `atualizadoEm`          | timestamptz          |             |        |
 

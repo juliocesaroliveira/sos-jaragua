@@ -1,13 +1,13 @@
 import 'server-only'
 import { after } from 'next/server'
 import { inventarioParaExportacao } from '@/src/modules/estoque/presentation/queries/estoque'
+import { comDemanda } from '@/src/modules/logistica/application/use-cases/projetar-demanda'
 import { projecaoAtual } from '@/src/modules/logistica/presentation/queries/dashboard'
 import { contarCandidaturasPendentes } from '@/src/modules/voluntariado/presentation/queries/candidaturas'
 import {
     avaliarCadastrosAcumulados,
     avaliarDeficitAtendimento,
-    avaliarEstoqueCritico,
-    coordenadoresAtivos
+    avaliarEstoqueCritico
 } from '../application/use-cases/alertas-coordenador'
 
 /**
@@ -49,17 +49,14 @@ export async function reavaliarTodosOsAlertas(): Promise<void> {
 }
 
 async function reavaliarAlertasDeEstoque({ estoqueCritico }: AlertasDeEstoque): Promise<void> {
-    const destinatarios = await coordenadoresAtivos()
-    if (destinatarios.length === 0) return
-
     const [projecao, itens] = await Promise.all([
         projecaoAtual(),
         estoqueCritico ? inventarioParaExportacao() : Promise.resolve(null)
     ])
 
     await Promise.all([
-        avaliarDeficitAtendimento(projecao.totalNecessarios, projecao.totalPossiveis, destinatarios),
-        itens ? avaliarEstoqueCritico(itens, destinatarios) : undefined
+        avaliarDeficitAtendimento(comDemanda(projecao.kits).map((k) => ({ ...k, id: k.kitId }))),
+        itens ? avaliarEstoqueCritico(itens) : undefined
     ])
 }
 

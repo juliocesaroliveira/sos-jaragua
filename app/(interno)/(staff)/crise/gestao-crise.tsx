@@ -38,15 +38,21 @@ import {
  * porque alguém não preencheu, sem nada na tela indicando isso. Um número
  * ausente e um número que vale zero são coisas diferentes.
  */
+const MENSAGEM_CONTAGEM = 'Informe um número inteiro igual ou maior que zero.'
+
 const contagem = (mensagem: string) =>
     textoObrigatorio(mensagem).refine(
         (valor) => Number.isInteger(Number(valor)) && Number(valor) >= 0,
-        'Informe um número inteiro igual ou maior que zero.'
+        MENSAGEM_CONTAGEM
     )
 
 const esquemaCrise = z.object({
     totalFamiliasAfetadas: contagem('Informe o total de famílias afetadas.'),
-    totalPessoasAfetadas: contagem('Informe o total de pessoas afetadas.')
+    totalPessoasAfetadas: contagem('Informe o total de pessoas afetadas.'),
+    /** Pode ficar em branco: não informado é diferente de zero. */
+    totalPessoasDesabrigadas: z
+        .string()
+        .refine((v) => v === '' || (Number.isInteger(Number(v)) && Number(v) >= 0), MENSAGEM_CONTAGEM)
 })
 
 const CAMPOS_CRISE = Object.keys(esquemaCrise.shape)
@@ -77,7 +83,8 @@ export function GestaoCrise({
     } = useFormulario(esquemaCrise, {
         defaultValues: {
             totalFamiliasAfetadas: vigente ? String(vigente.totalFamiliasAfetadas) : '',
-            totalPessoasAfetadas: vigente ? String(vigente.totalPessoasAfetadas) : ''
+            totalPessoasAfetadas: vigente ? String(vigente.totalPessoasAfetadas) : '',
+            totalPessoasDesabrigadas: String(vigente?.totalPessoasDesabrigadas ?? '')
         }
     })
 
@@ -97,7 +104,9 @@ export function GestaoCrise({
 
         const resultado = await atualizarVariaveisCrise({
             totalFamiliasAfetadas: Number(dados.totalFamiliasAfetadas),
-            totalPessoasAfetadas: Number(dados.totalPessoasAfetadas)
+            totalPessoasAfetadas: Number(dados.totalPessoasAfetadas),
+            totalPessoasDesabrigadas:
+                dados.totalPessoasDesabrigadas === '' ? null : Number(dados.totalPessoasDesabrigadas)
         })
 
         if (!resultado.ok) {
@@ -160,6 +169,23 @@ export function GestaoCrise({
                             />
                         )}
                     />
+                    <Controller
+                        control={control}
+                        name="totalPessoasDesabrigadas"
+                        render={({ field }) => (
+                            <NumberInput
+                                ref={field.ref}
+                                id="desabrigadas"
+                                label="Pessoas desabrigadas"
+                                apoio="Quem precisou sair de casa. Em branco, o cálculo usa o total de pessoas afetadas."
+                                min={0}
+                                casasDecimais={0}
+                                value={field.value}
+                                onValueChange={field.onChange}
+                                erro={errors.totalPessoasDesabrigadas?.message}
+                            />
+                        )}
+                    />
                 </div>
 
                 <div className="flex justify-end">
@@ -181,6 +207,8 @@ export function GestaoCrise({
                                     </span>
                                     <span className="text-foreground">
                                         {h.totalFamiliasAfetadas} famílias · {h.totalPessoasAfetadas} pessoas
+                                        {h.totalPessoasDesabrigadas !== null &&
+                                            ` · ${h.totalPessoasDesabrigadas} desabrigadas`}
                                     </span>
                                 </li>
                             ))}
@@ -210,10 +238,20 @@ export function GestaoCrise({
                                 Pessoas: {vigente ? `${formatarNumero(vigente.totalPessoasAfetadas)} → ` : ''}
                                 <strong>{formatarNumero(pendente.totalPessoasAfetadas)}</strong>
                             </li>
+                            <li>
+                                Desabrigadas:{' '}
+                                {vigente ? `${formatarOpcional(vigente.totalPessoasDesabrigadas)} → ` : ''}
+                                <strong>{formatarOpcional(pendente.totalPessoasDesabrigadas)}</strong>
+                            </li>
                         </ul>
                         {Number(pendente.totalFamiliasAfetadas) > Number(pendente.totalPessoasAfetadas) && (
                             <Alert tom="warning" titulo="Há mais famílias do que pessoas">
                                 Confira se os dois números não foram trocados.
+                            </Alert>
+                        )}
+                        {Number(pendente.totalPessoasDesabrigadas) > Number(pendente.totalPessoasAfetadas) && (
+                            <Alert tom="warning" titulo="Há mais pessoas desabrigadas do que afetadas">
+                                As desabrigadas fazem parte das afetadas. Confira os dois números.
                             </Alert>
                         )}
                         <p>O painel e o cálculo de kits necessários passam a usar estes números.</p>
@@ -261,8 +299,8 @@ function MetricasKit({
             <div className="flex flex-col gap-1">
                 <h2 className="text-2xl font-semibold tracking-tight text-foreground">Métrica de demanda por kit</h2>
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                    Define quantos kits são necessários por família ou por pessoa afetada. Kits sem métrica não entram
-                    no cálculo de demanda.
+                    Define quantos kits são necessários por família afetada ou por pessoa desabrigada. Kits sem métrica
+                    não entram no cálculo de demanda.
                 </p>
             </div>
 
@@ -397,6 +435,10 @@ function LinhaMetrica({
 
 function formatarNumero(valor: string | number) {
     return Number(valor).toLocaleString('pt-BR')
+}
+
+function formatarOpcional(valor: string | number | null) {
+    return valor === null || valor === '' ? 'não informado' : formatarNumero(valor)
 }
 
 const DATA_HORA = new Intl.DateTimeFormat('pt-BR', {

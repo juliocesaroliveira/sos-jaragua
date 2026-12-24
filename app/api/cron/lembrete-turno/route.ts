@@ -16,6 +16,9 @@ import { reavaliarTodosOsAlertas } from '@/src/modules/notificacoes/presentation
  * próximas ~24h. A janela tem folga acima de 24h para que um atraso do cron não
  * deixe nenhum turno sem aviso; `lembreteEnviadoEm IS NULL` é o que evita
  * avisar duas vezes quando duas execuções pegam o mesmo turno.
+ *
+ * Quem entra num turno que começa antes da próxima execução é avisado na própria
+ * confirmação (`voluntariado/domain/lembrete.ts`).
  */
 const JANELA_MINIMA_MINUTOS = 0
 const JANELA_MAXIMA_MINUTOS = 26 * 60

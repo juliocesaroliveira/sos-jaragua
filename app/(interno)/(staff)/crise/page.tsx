@@ -50,6 +50,7 @@ async function Conteudo() {
               id: 'vigente',
               totalFamiliasAfetadas: projecao.crise.totalFamiliasAfetadas,
               totalPessoasAfetadas: projecao.crise.totalPessoasAfetadas,
+              totalPessoasDesabrigadas: projecao.crise.totalPessoasDesabrigadas,
               atualizadoEm: projecao.criseAtualizadaEm
           }
         : null

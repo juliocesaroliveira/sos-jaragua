@@ -22,6 +22,7 @@ import {
     diaDoTurno,
     filtrarAtividadesAbertas
 } from '@/src/modules/voluntariado/presentation/filtros-atividades-abertas'
+import { avisoSemLembrete } from '@/src/modules/voluntariado/domain/lembrete'
 import { desistirDeTurno, inscreverEmTurno } from '@/src/modules/voluntariado/presentation/actions/inscricao-turno'
 
 /**
@@ -102,7 +103,9 @@ export function ListaAtividadesAbertas({
                 }
 
                 if (tipo === 'inscrever') {
-                    avisar.sucesso('Inscrição confirmada', `Você está escalado em "${atividade.titulo}".`)
+                    const horario = `${formatarDiaCompleto(turno.inicio)}, das ${formatarHora(turno.inicio)} às ${formatarHora(turno.fim)}`
+                    const semLembrete = avisoSemLembrete(new Date(turno.inicio), new Date())
+                    avisar.sucesso('Inscrição confirmada', `"${atividade.titulo}": ${horario}.${semLembrete}`)
                 } else {
                     avisar.info('Desistência registrada', 'A vaga foi liberada para outra pessoa.')
                 }

@@ -8,7 +8,12 @@ import {
     type BaseDemanda,
     type VariaveisCrise
 } from '../../domain/projecao'
-import type { CriseRepository, EstoqueQueryPort, MetricaKitRepository } from '../ports/logistica-repository'
+import type {
+    CriseRepository,
+    EstoqueQueryPort,
+    KitParaProjecao,
+    MetricaKitRepository
+} from '../ports/logistica-repository'
 
 export type ProjecaoKit = {
     kitId: string
@@ -30,12 +35,25 @@ export type Projecao = {
     crise: VariaveisCrise
     criseAtualizadaEm: string | null
     kits: ProjecaoKit[]
-    /** Somatórios dos kits **com métrica configurada** — o painel de topo. */
-    totalNecessarios: number
-    totalPossiveis: number
-    percentualGeral: number | null
     /** Kits com métrica configurada cuja capacidade não cobre a demanda. */
     kitsEmDeficit: number
+    /** O kit em déficit com a menor cobertura; `null` quando nenhum está. */
+    piorKit: ProjecaoKit | null
+    /**
+     * Itens usados por mais de um kit ativo. A capacidade de cada kit é calculada
+     * como se ele usasse o estoque sozinho, então esses saldos não se somam.
+     */
+    itensDisputados: string[]
+    /** Algum kit usa a base de desabrigados e o número ainda não foi informado. */
+    faltaDesabrigados: boolean
+}
+
+/**
+ * Kits que contam para a demanda: ativos e com métrica. Não há total entre eles:
+ * a sobra de um tipo de kit não cobre a falta de outro.
+ */
+export function comDemanda(kits: ProjecaoKit[]): ProjecaoKit[] {
+    return kits.filter((k) => k.ativo && k.baseDemanda !== null)
 }
 
 /**
@@ -62,7 +80,8 @@ export class ProjetarDemandaUseCase {
         const crise: VariaveisCrise = vigente
             ? {
                   totalFamiliasAfetadas: vigente.totalFamiliasAfetadas,
-                  totalPessoasAfetadas: vigente.totalPessoasAfetadas
+                  totalPessoasAfetadas: vigente.totalPessoasAfetadas,
+                  totalPessoasDesabrigadas: vigente.totalPessoasDesabrigadas
               }
             : CRISE_ZERADA
 
@@ -90,20 +109,36 @@ export class ProjetarDemandaUseCase {
             }
         })
 
-        // Os totais consideram só os kits **ativos e com métrica**: somar um kit
-        // sem demanda declarada infla a capacidade e esconde o déficit real.
-        const comMetrica = projecoes.filter((p) => p.ativo && p.baseDemanda !== null)
-        const totalNecessarios = comMetrica.reduce((soma, p) => soma + p.necessarios, 0)
-        const totalPossiveis = comMetrica.reduce((soma, p) => soma + p.possiveis, 0)
+        const contam = comDemanda(projecoes)
+        const emDeficit = contam
+            .filter((p) => p.deficit)
+            .sort(
+                (a, b) =>
+                    a.possiveis / a.necessarios - b.possiveis / b.necessarios ||
+                    b.necessarios - b.possiveis - (a.necessarios - a.possiveis)
+            )
 
         return {
             crise,
             criseAtualizadaEm: vigente?.atualizadoEm ?? null,
             kits: projecoes,
-            totalNecessarios,
-            totalPossiveis,
-            percentualGeral: percentualAtendido(totalNecessarios, totalPossiveis),
-            kitsEmDeficit: comMetrica.filter((p) => p.deficit).length
+            kitsEmDeficit: emDeficit.length,
+            piorKit: emDeficit[0] ?? null,
+            itensDisputados: itensEmMaisDeUmKit(kits.filter((k) => k.ativo)),
+            faltaDesabrigados:
+                vigente !== null &&
+                crise.totalPessoasDesabrigadas === null &&
+                contam.some((p) => p.baseDemanda === 'por_pessoa_desabrigada')
         }
     }
+}
+
+function itensEmMaisDeUmKit(kits: KitParaProjecao[]): string[] {
+    const vistos = new Set<string>()
+    const disputados = new Map<string, string>()
+    for (const { itemId, nome } of kits.flatMap((k) => k.componentes)) {
+        if (vistos.has(itemId)) disputados.set(itemId, nome)
+        vistos.add(itemId)
+    }
+    return [...disputados.values()]
 }

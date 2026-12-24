@@ -100,9 +100,9 @@ O **SOS Jaraguá** é uma plataforma web para gestão de crises pela Defesa Civi
 
 ### 5. Módulo 3: Inteligência Logística (Dashboard)
 
-- **Entrada de Variáveis:** Tela para a Defesa Civil atualizar os números oficiais da crise: `Total de Famílias Afetadas` e `Total de Pessoas Afetadas`.
+- **Entrada de Variáveis:** Tela para a Defesa Civil atualizar os números oficiais da crise: `Total de Famílias Afetadas`, `Total de Pessoas Afetadas` e `Pessoas Desabrigadas` (opcional; em branco, o cálculo usa o total de afetadas).
 - **BR-INT-01 (Cálculo de Projeção):** Baseado no histórico (Portaria N° 04 / IAH), o sistema deve permitir configurar uma métrica (ex: 1 Cesta Básica para cada 1 Família Afetada; 1 Kit Acomodação para cada Pessoa Desabrigada).
-- **BR-INT-02 (Atualização Dinâmica):** O Dashboard deve exibir, em tempo real, dois grandes indicadores visuais:
+- **BR-INT-02 (Atualização Dinâmica):** O Dashboard deve exibir, em tempo real, dois indicadores **por tipo de kit** (sem somar tipos diferentes), com destaque para quantos tipos estão em falta e o mais crítico:
     - `Kits Necessários (Demanda)`: Baseado no cálculo acima.
     - `Kits Possíveis (Capacidade)`: Quantos kits o sistema consegue montar agora, cruzando a "receita" dos kits com o saldo atual do estoque.
     - _Comportamento:_ A cada nova doação recebida (Entrada), o indicador de "Kits Possíveis" é recalculado.
@@ -120,7 +120,7 @@ O **SOS Jaraguá** é uma plataforma web para gestão de crises pela Defesa Civi
 | _Broadcast_ de Urgência | Todos os Voluntários | E-mail / Plataforma / WhatsApp | Disparo manual do Coordenador para convocação em massa.                  |
 | Cadastros Acumulados    | Coordenadores        | Plataforma (Alerta)            | "Existem X cadastros de voluntários aguardando aprovação."               |
 | Estoque Crítico         | Coordenadores        | Plataforma (Alerta)            | "O item [Nome] atingiu o estoque mínimo de segurança."                   |
-| Déficit de Atendimento  | Defesa Civil         | Plataforma (Alerta)            | "A capacidade de montagem de kits está X% abaixo da demanda de vítimas." |
+| Déficit de Atendimento  | Defesa Civil e Coordenadores | Plataforma (Alerta)            | "A capacidade de montagem de [Kit] está X% abaixo da demanda de vítimas." |
 
 _WhatsApp acrescentado por `specs/024-notificacoes-whatsapp`: só para quem ativou o canal
 (opt-in explícito) e tem celular cadastrado; o e-mail continua sendo enviado. O lembrete de

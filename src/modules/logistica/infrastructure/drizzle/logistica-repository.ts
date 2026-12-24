@@ -16,6 +16,7 @@ const COLUNAS_CRISE = {
     id: criseVariaveis.id,
     totalFamiliasAfetadas: criseVariaveis.totalFamiliasAfetadas,
     totalPessoasAfetadas: criseVariaveis.totalPessoasAfetadas,
+    totalPessoasDesabrigadas: criseVariaveis.totalPessoasDesabrigadas,
     atualizadoEm: criseVariaveis.atualizadoEm
 }
 
@@ -23,6 +24,7 @@ function paraCrise(linha: {
     id: string
     totalFamiliasAfetadas: number
     totalPessoasAfetadas: number
+    totalPessoasDesabrigadas: number | null
     atualizadoEm: Date
 }): CriseVariaveis {
     return { ...linha, atualizadoEm: linha.atualizadoEm.toISOString() }
@@ -38,13 +40,13 @@ export const criseRepository: CriseRepository = {
         return linha ? paraCrise(linha) : null
     },
 
-    async registrar({ totalFamiliasAfetadas, totalPessoasAfetadas, atualizadoPor }) {
+    async registrar({ totalFamiliasAfetadas, totalPessoasAfetadas, totalPessoasDesabrigadas, atualizadoPor }) {
         // Append-only (DB_SCHEMA.md §7.1): cada atualização é uma linha nova. O
         // histórico da evolução da crise sai de graça, sem tabela de auditoria
         // dedicada para esta entidade.
         const [linha] = await db
             .insert(criseVariaveis)
-            .values({ totalFamiliasAfetadas, totalPessoasAfetadas, atualizadoPor })
+            .values({ totalFamiliasAfetadas, totalPessoasAfetadas, totalPessoasDesabrigadas, atualizadoPor })
             .returning(COLUNAS_CRISE)
         return paraCrise(linha)
     },

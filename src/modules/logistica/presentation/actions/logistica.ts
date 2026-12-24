@@ -27,7 +27,9 @@ async function exigir(roles: readonly Role[]) {
 
 const esquemaCrise = z.object({
     totalFamiliasAfetadas: z.number().int().min(0).max(10_000_000),
-    totalPessoasAfetadas: z.number().int().min(0).max(10_000_000)
+    totalPessoasAfetadas: z.number().int().min(0).max(10_000_000),
+    /** `null` = não informado. */
+    totalPessoasDesabrigadas: z.number().int().min(0).max(10_000_000).nullable()
 })
 
 export type EntradaVariaveisCrise = z.infer<typeof esquemaCrise>

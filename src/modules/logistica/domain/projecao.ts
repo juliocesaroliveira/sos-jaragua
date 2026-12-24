@@ -17,11 +17,14 @@ export const ROTULO_BASE_DEMANDA: Record<BaseDemanda, string> = {
 export type VariaveisCrise = {
     totalFamiliasAfetadas: number
     totalPessoasAfetadas: number
+    /** `null` = não informado, que é diferente de zero desabrigados. */
+    totalPessoasDesabrigadas: number | null
 }
 
 export const CRISE_ZERADA: VariaveisCrise = {
     totalFamiliasAfetadas: 0,
-    totalPessoasAfetadas: 0
+    totalPessoasAfetadas: 0,
+    totalPessoasDesabrigadas: null
 }
 
 export type MetricaKit = {
@@ -34,11 +37,15 @@ export type MetricaKit = {
  * **Kits Necessários (Demanda)** — BR-INT-01.
  *
  * `por_familia` multiplica pelo total de famílias; `por_pessoa_desabrigada`,
- * pelo total de pessoas. Arredonda **para cima**: meio kit não atende ninguém,
+ * pelo de desabrigados. Enquanto esse número não é informado, usa o de pessoas
+ * afetadas: superestima, mas zerar a demanda esconderia a falta. Arredonda **para cima**: meio kit não atende ninguém,
  * e subdimensionar a demanda é o erro caro dos dois.
  */
 export function kitsNecessarios(metrica: MetricaKit, crise: VariaveisCrise): number {
-    const base = metrica.baseDemanda === 'por_familia' ? crise.totalFamiliasAfetadas : crise.totalPessoasAfetadas
+    const base =
+        metrica.baseDemanda === 'por_familia'
+            ? crise.totalFamiliasAfetadas
+            : (crise.totalPessoasDesabrigadas ?? crise.totalPessoasAfetadas)
 
     if (base <= 0 || metrica.proporcao <= 0) return 0
     return Math.ceil(base * metrica.proporcao)
