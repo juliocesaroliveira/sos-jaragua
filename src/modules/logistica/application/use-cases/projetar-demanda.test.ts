@@ -9,7 +9,7 @@ const kit = (kitId: string, itens: string[], ativo = true): KitParaProjecao => (
     kitId,
     nome: `Kit ${kitId}`,
     ativo,
-    componentes: itens.map((i) => ({ itemId: i, nome: i, quantidadePorKit: 1 }))
+    componentes: itens.map((i) => ({ itemId: i, nome: i, unidadeMedida: 'unidade', quantidadePorKit: 1 }))
 })
 const metrica = (
     kitId: string,
@@ -50,6 +50,28 @@ describe('ProjetarDemandaUseCase', () => {
         )
         expect(p.kitsEmDeficit).toBe(2)
         expect(p.piorKit).toMatchObject({ kitId: 'higiene', possiveis: 5, necessarios: 100, gargalo: 'sabao' })
+    })
+
+    it('diz quanto falta de cada item, do que segura mais a montagem ao que segura menos', async () => {
+        const cesta: KitParaProjecao = {
+            ...kit('cesta', []),
+            componentes: [
+                { itemId: 'sal', nome: 'Sal', unidadeMedida: 'kg', quantidadePorKit: 1 },
+                { itemId: 'arroz', nome: 'Arroz', unidadeMedida: 'kg', quantidadePorKit: 0.1 },
+                { itemId: 'oleo', nome: 'Óleo', unidadeMedida: 'litro', quantidadePorKit: 2 }
+            ]
+        }
+        const p = await projetar([cesta], [metrica('cesta')], { sal: 100, arroz: 9.7, oleo: 20 })
+        expect(p.piorKit?.gargalo).toBe('Óleo')
+        expect(p.piorKit?.faltas).toEqual([
+            { itemId: 'oleo', nome: 'Óleo', unidadeMedida: 'litro', falta: 180 },
+            { itemId: 'arroz', nome: 'Arroz', unidadeMedida: 'kg', falta: 0.3 }
+        ])
+    })
+
+    it('não lista faltas sem déficit nem em kit inativo', async () => {
+        const p = await projetar([kit('a', ['x']), kit('b', ['y'], false)], [metrica('a'), metrica('b')], { x: 100 })
+        expect(p.kits.map((k) => k.faltas)).toEqual([[], []])
     })
 
     it('kit inativo ou sem métrica não conta como em falta', async () => {

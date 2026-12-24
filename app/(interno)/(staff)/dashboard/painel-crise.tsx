@@ -1,10 +1,16 @@
 import Link from 'next/link'
-import { Boxes, House, TriangleAlert, Users } from 'lucide-react'
+import { Boxes, House, PackagePlus, TriangleAlert, Users } from 'lucide-react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge } from '@/src/shared/ui/badge/badge'
 import { Progress } from '@/src/shared/ui/progress/progress'
 import { StatCard } from '@/src/shared/ui/stat-card/stat-card'
-import { comDemanda, type Projecao } from '@/src/modules/logistica/application/use-cases/projetar-demanda'
+import {
+    comDemanda,
+    type FaltaDeItem,
+    type Projecao
+} from '@/src/modules/logistica/application/use-cases/projetar-demanda'
+import { ABREVIACAO_UNIDADE } from '@/src/modules/estoque/domain/item'
+import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
 import { ROTULO_BASE_DEMANDA } from '@/src/modules/logistica/domain/projecao'
 
 /**
@@ -101,6 +107,7 @@ export function PainelCrise({ projecao, podeEditarCrise }: { projecao: Projecao;
                             tom={corDaCobertura(piorKit.percentualAtendido)}
                         />
                     )}
+                    {piorKit?.faltas[0] && <LinkEntrada falta={piorKit.faltas[0]} />}
                 </StatCard>
             </div>
 
@@ -190,6 +197,19 @@ export function PainelCrise({ projecao, podeEditarCrise }: { projecao: Projecao;
                                     <p className="text-sm text-warning-700 dark:text-warning-400">
                                         Sem receita — não é montável.
                                     </p>
+                                ) : kit.faltas.length > 0 ? (
+                                    <div>
+                                        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                                            Falta para cobrir a demanda:
+                                        </p>
+                                        <ul>
+                                            {kit.faltas.map((falta) => (
+                                                <li key={falta.itemId}>
+                                                    <LinkEntrada falta={falta} />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
                                 ) : (
                                     kit.gargalo && (
                                         <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -228,6 +248,23 @@ export function PainelCrise({ projecao, podeEditarCrise }: { projecao: Projecao;
                 )}
             </section>
         </div>
+    )
+}
+
+/** O item em falta leva à entrada já preenchida: todo papel que vê o painel pode registrá-la. */
+function LinkEntrada({ falta }: { falta: FaltaDeItem }) {
+    return (
+        <Link
+            href={`/estoque/entrada?item=${falta.itemId}`}
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground underline underline-offset-4"
+        >
+            <PackagePlus aria-hidden className="size-4 shrink-0" />
+            <span>
+                <span className="sr-only">Registrar entrada de </span>
+                {falta.nome}: {falta.falta === 1 ? 'falta' : 'faltam'} {formatarQuantidade(falta.falta)}{' '}
+                {ABREVIACAO_UNIDADE[falta.unidadeMedida]}
+            </span>
+        </Link>
     )
 }
 

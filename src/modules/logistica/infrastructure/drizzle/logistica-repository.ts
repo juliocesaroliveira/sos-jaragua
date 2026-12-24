@@ -125,6 +125,7 @@ export const estoqueQueryPort: EstoqueQueryPort = {
             componentes: k.componentes.map((c) => ({
                 itemId: c.itemId,
                 nome: c.nome,
+                unidadeMedida: c.unidadeMedida,
                 quantidadePorKit: c.quantidadePorKit
             }))
         }))

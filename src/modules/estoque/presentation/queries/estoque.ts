@@ -168,6 +168,17 @@ export async function sugerirItens(termo: string): Promise<ItemComSaldo[]> {
     return linhas.map(comNumeros) as ItemComSaldo[]
 }
 
+/** Um item pelo id, para abrir a entrada já preenchida. `null` se não existe mais. */
+export async function buscarItemComSaldo(id: string): Promise<ItemComSaldo | null> {
+    const [linha] = await db
+        .select(COLUNAS_ITEM_COM_SALDO)
+        .from(item)
+        .leftJoin(saldoEstoque, eq(saldoEstoque.itemId, item.id))
+        .where(and(naoEhRegistroSistema, eq(item.id, id)))
+        .limit(1)
+    return linha ? (comNumeros(linha) as ItemComSaldo) : null
+}
+
 /** Página da tabela de pesquisa de itens do Lookup (FR-005, FR-007). */
 export async function listarItensLookup(filtros: FiltrosLookup): Promise<PaginaDe<ItemComSaldo>> {
     return paginarComClamp(filtros, async ({ page, pageSize }) => {

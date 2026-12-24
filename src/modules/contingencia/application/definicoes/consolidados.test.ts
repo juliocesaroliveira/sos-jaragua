@@ -143,6 +143,7 @@ describe('R-15 Demanda × capacidade de kits', () => {
             percentualAtendido: 60,
             deficit: true,
             gargalo: null,
+            faltas: [],
             temReceita: true,
             ...extra
         })

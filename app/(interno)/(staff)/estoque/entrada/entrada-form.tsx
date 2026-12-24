@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Controller, type DefaultValues } from 'react-hook-form'
 import { Check, RotateCcw } from 'lucide-react'
@@ -111,9 +111,16 @@ const VALORES_INICIAIS: DefaultValues<DadosFormulario> = {
     estoqueMinimo: ''
 }
 
-export function EntradaForm({ limiarGlobal }: { limiarGlobal: number }) {
+export function EntradaForm({
+    limiarGlobal,
+    itemInicial
+}: {
+    limiarGlobal: number
+    /** Vem do atalho do painel; vale só até o primeiro registro ou "Limpar". */
+    itemInicial: ItemComSaldo | null
+}) {
     const queryClient = useQueryClient()
-    const [itemSelecionado, setItemSelecionado] = useState<ItemComSaldo | null>(null)
+    const [itemSelecionado, setItemSelecionado] = useState<ItemComSaldo | null>(itemInicial)
     /** Nome do kit de destinação escolhido — o formulário guarda só o id. */
     const [kitDestinoNome, setKitDestinoNome] = useState('')
     const [erroGeral, setErroGeral] = useState<string | null>(null)
@@ -129,6 +136,15 @@ export function EntradaForm({ limiarGlobal }: { limiarGlobal: number }) {
         watch,
         formState: { errors, isSubmitting }
     } = useFormulario(esquema, { defaultValues: VALORES_INICIAIS })
+
+    // Não vai em `defaultValues`: o padrão é para onde `resetField` volta, e
+    // trocar de item traria de volta a categoria do primeiro.
+    useEffect(() => {
+        if (!itemInicial) return
+        setValue('item', itemInicial.nome)
+        setValue('categoria', itemInicial.categoria)
+        setValue('unidadeMedida', itemInicial.unidadeMedida)
+    }, [itemInicial, setValue])
 
     const nomeDigitado = watch('item')
     const perecivel = watch('perecivel')
