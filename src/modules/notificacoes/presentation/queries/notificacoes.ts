@@ -58,6 +58,31 @@ export async function versaoNotificacoes(userId: string): Promise<string> {
     return linha?.versao ?? '0:0:0'
 }
 
+/** Colunas de um aviso, comuns ao sino e ao histórico. */
+export const COLUNAS_AVISO = {
+    id: notificacao.id,
+    tipo: notificacao.tipo,
+    titulo: notificacao.titulo,
+    mensagem: notificacao.mensagem,
+    lida: notificacao.lida,
+    criadoEm: notificacao.criadoEm,
+    contexto: notificacao.contexto
+}
+
+type LinhaAviso = Pick<typeof notificacao.$inferSelect, keyof typeof COLUNAS_AVISO>
+
+export function paraAviso(linha: LinhaAviso, role: Role): NotificacaoInApp {
+    return {
+        id: linha.id,
+        tipo: linha.tipo,
+        titulo: linha.titulo,
+        mensagem: linha.mensagem,
+        lida: linha.lida,
+        criadoEm: linha.criadoEm.toISOString(),
+        destino: destinoDaNotificacao(linha.tipo, linha.contexto, role)
+    }
+}
+
 /**
  * Notificações do usuário logado (NOT-09), com contador e versão na **mesma
  * consulta**: as funções de janela são avaliadas antes do `LIMIT`, então
@@ -69,13 +94,7 @@ export async function versaoNotificacoes(userId: string): Promise<string> {
 export async function lerEstadoNotificacoes(userId: string, role: Role, limite = 30): Promise<EstadoNotificacoes> {
     const linhas = await db
         .select({
-            id: notificacao.id,
-            tipo: notificacao.tipo,
-            titulo: notificacao.titulo,
-            mensagem: notificacao.mensagem,
-            lida: notificacao.lida,
-            criadoEm: notificacao.criadoEm,
-            contexto: notificacao.contexto,
+            ...COLUNAS_AVISO,
             naoLidas: sql<number>`(count(*) filter (where not ${notificacao.lida}) over ())::int`,
             versao: expressaoVersao(true)
         })
@@ -85,15 +104,7 @@ export async function lerEstadoNotificacoes(userId: string, role: Role, limite =
         .limit(limite)
 
     return {
-        notificacoes: linhas.map((l) => ({
-            id: l.id,
-            tipo: l.tipo as EventoNotificacao,
-            titulo: l.titulo,
-            mensagem: l.mensagem,
-            lida: l.lida,
-            criadoEm: l.criadoEm.toISOString(),
-            destino: destinoDaNotificacao(l.tipo as EventoNotificacao, l.contexto, role)
-        })),
+        notificacoes: linhas.map((l) => paraAviso(l, role)),
         naoLidas: linhas[0]?.naoLidas ?? 0,
         versao: linhas[0]?.versao ?? '0:0:0'
     }

@@ -735,6 +735,8 @@ linha travada antes dos saldos. Nada é apagado nem editado.
   necessário no futuro, migrar para um endpoint de fan-out; fora de escopo para o MVP.
 - **Aviso clicável**: o sino leva à tela do assunto. `destinoDaNotificacao` resolve o destino no
   servidor, pelo evento e pelo papel atual; sem acesso à tela, o aviso não vira link.
+- **Histórico** (`/notificacoes`): todas as notificações da pessoa logada, paginadas, com filtro de
+  não lidas e de assunto. O sino continua com as 30 mais recentes e leva até lá por "Ver todas".
 - **Alertas da gestão** (`cadastros_acumulados`, `estoque_critico`,
   `deficit_atendimento`): avaliados **depois das escritas que podem disparar a condição**,
   via `after()` (`src/modules/notificacoes/presentation/alertas.ts`) — saída/descarte →
