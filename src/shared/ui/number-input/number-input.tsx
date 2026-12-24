@@ -2,14 +2,19 @@
 
 import { NumberInput as Ark } from '@ark-ui/react/number-input'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import type { Ref } from 'react'
+import { useState, type Ref } from 'react'
 import { ANEL_FOCO, cn } from '../cn'
 import { Campo, bordaControle, idsCampo } from '../campo/campo'
 import { Tooltip } from '../tooltip/tooltip'
+import { paraCanonico, paraExibicao } from './valor-numerico'
 
 /**
  * NumberInput sobre o primitivo Ark (DESIGN_SYSTEM.md §4.2). Usado nas
  * quantidades de estoque — decimais (kg/litro) e nunca negativas.
+ *
+ * O campo exibe pt-BR (`1.500`, `2,5`), mas `value`, `defaultValue` e
+ * `onValueChange` usam o texto canônico (`1500`, `2.5`), seguro para `Number()`.
+ * O texto em digitação fica aqui dentro (ver `valor-numerico.ts`).
  */
 export interface NumberInputProps {
     id: string
@@ -18,8 +23,11 @@ export interface NumberInputProps {
     erro?: string
     obrigatorio?: boolean
     name?: string
+    /** Canônico: ponto decimal, sem separador de milhar. */
     value?: string
+    /** Canônico, como `value`. */
     defaultValue?: string
+    /** Recebe o valor canônico; `''` quando vazio ou ilegível. */
     onValueChange?: (valor: string) => void
     min?: number
     max?: number
@@ -49,6 +57,21 @@ export function NumberInput({
     ref
 }: NumberInputProps) {
     const ids = idsCampo(id, Boolean(erro), Boolean(apoio))
+
+    const [texto, setTexto] = useState(() => paraExibicao(value ?? defaultValue, casasDecimais))
+    // Só uma mudança vinda de fora (`reset`, carga em edição) reescreve o
+    // texto; o eco da própria digitação não, senão "2," perderia a vírgula.
+    const [valorAnterior, setValorAnterior] = useState(value)
+    if (value !== valorAnterior) {
+        setValorAnterior(value)
+        if ((value ?? '') !== paraCanonico(texto)) setTexto(paraExibicao(value, casasDecimais))
+    }
+
+    function aoMudarTexto(novo: string) {
+        setTexto(novo)
+        onValueChange?.(paraCanonico(novo))
+    }
+
     return (
         <Campo id={id} label={label} apoio={apoio} erro={erro} obrigatorio={obrigatorio}>
             <Ark.Root
@@ -68,9 +91,8 @@ export function NumberInput({
                 */
                 ids={{ input: id, incrementTrigger: `${id}-aumentar`, decrementTrigger: `${id}-diminuir` }}
                 name={name}
-                value={value}
-                defaultValue={defaultValue}
-                onValueChange={(detalhe) => onValueChange?.(detalhe.value)}
+                value={texto}
+                onValueChange={(detalhe) => aoMudarTexto(detalhe.value)}
                 min={min}
                 max={max}
                 step={step}
