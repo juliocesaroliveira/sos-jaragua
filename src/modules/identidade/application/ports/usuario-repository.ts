@@ -30,6 +30,8 @@ export type LinhaUsuario = {
 export type FiltrosUsuarios = {
     page: number
     pageSize: number
+    /** Parte do nome ou do e-mail. */
+    busca?: string
 }
 
 export interface UsuarioRepository {

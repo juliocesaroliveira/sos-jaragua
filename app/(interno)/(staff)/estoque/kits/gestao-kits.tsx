@@ -20,6 +20,7 @@ import { Select } from '@/src/shared/ui/select/select'
 import { Switch } from '@/src/shared/ui/switch/switch'
 import { Textarea } from '@/src/shared/ui/textarea/textarea'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
+import { plural } from '@/src/shared/texto/plural'
 import { avisar } from '@/src/shared/ui/toast/toast'
 import {
     ABREVIACAO_UNIDADE,
@@ -255,7 +256,7 @@ export function GestaoKits({ kits, limiarGlobal }: { kits: KitComReceita[]; limi
             const { itensCriados } = resultado.valor
             avisar.sucesso(
                 editando ? 'Kit atualizado' : 'Kit criado',
-                itensCriados > 0 ? `Com ${itensCriados} item(ns) novo(s) no estoque.` : undefined
+                itensCriados > 0 ? `Com ${plural(itensCriados, 'item novo', 'itens novos')} no estoque.` : undefined
             )
             // Receita e nome mudaram, e pode ter nascido item novo: os Lookups
             // de kits e de itens precisam refletir (contracts L-07).
@@ -339,7 +340,7 @@ export function GestaoKits({ kits, limiarGlobal }: { kits: KitComReceita[]; limi
                                                     : 'text-sm font-medium text-foreground'
                                             }
                                         >
-                                            {montaveis} kit(s) montável(is) com o saldo atual
+                                            {plural(montaveis, 'kit montável', 'kits montáveis')} com o saldo atual
                                         </p>
                                     </>
                                 )}

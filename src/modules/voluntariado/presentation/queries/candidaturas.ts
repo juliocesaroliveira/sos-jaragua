@@ -1,7 +1,8 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm'
 import { db, COLLATE_PT_BR } from '@/src/shared/db/postgres'
+import { contemTexto } from '@/src/shared/db/postgres/busca'
 import { user } from '@/db/schema/identidade'
 import { voluntarioHabilidade, voluntarioPerfil } from '@/db/schema/voluntariado'
 import { CACHE_LIFE, CACHE_TAGS } from '@/src/shared/cache'
@@ -127,6 +128,8 @@ export type StatusVoluntarioFiltro = 'pendente' | 'aprovado' | 'rejeitado'
 export type FiltrosVoluntarios = ParametrosPaginacao & {
     status?: StatusVoluntarioFiltro
     habilidadeId?: string
+    /** Parte do nome ou do e-mail. */
+    busca?: string
 }
 
 export type LinhaVoluntario = {
@@ -136,6 +139,7 @@ export type LinhaVoluntario = {
     bairro: string
     telefone: string
     status: StatusVoluntarioFiltro
+    disponibilidade: Disponibilidade[]
     habilidades: string[]
 }
 
@@ -186,10 +190,19 @@ export type PublicoConvocacao = {
  * (007-datatable-server-pagination, L-01.3).
  */
 export async function listarVoluntarios(filtros: FiltrosVoluntarios): Promise<PaginaDe<LinhaVoluntario>> {
+    // Sem cache com termo digitado: seriam entradas de uso único.
+    return filtros.busca ? paginarVoluntarios(filtros) : listarVoluntariosCacheado(filtros)
+}
+
+async function listarVoluntariosCacheado(filtros: FiltrosVoluntarios): Promise<PaginaDe<LinhaVoluntario>> {
     'use cache'
     cacheTag(CACHE_TAGS.voluntariadoListagem)
     cacheLife(CACHE_LIFE.medio)
 
+    return paginarVoluntarios(filtros)
+}
+
+function paginarVoluntarios(filtros: FiltrosVoluntarios): Promise<PaginaDe<LinhaVoluntario>> {
     return paginarComClamp(filtros, (p) => buscarVoluntarios({ ...filtros, ...p }))
 }
 
@@ -204,6 +217,9 @@ async function buscarVoluntarios(
                   where "voluntario_habilidade"."voluntario_perfil_id" = "voluntario_perfil"."id"
                     and "voluntario_habilidade"."habilidade_id" = ${filtros.habilidadeId}
               )`
+            : undefined,
+        filtros.busca
+            ? or(contemTexto(voluntarioPerfil.nomeCompleto, filtros.busca), contemTexto(user.email, filtros.busca))
             : undefined
     ].filter(Boolean)
 
@@ -218,6 +234,7 @@ async function buscarVoluntarios(
                 bairro: voluntarioPerfil.bairro,
                 telefone: voluntarioPerfil.telefone,
                 status: voluntarioPerfil.status,
+                disponibilidade: voluntarioPerfil.disponibilidade,
                 habilidades: HABILIDADES_DO_PERFIL
             })
             .from(voluntarioPerfil)
@@ -226,17 +243,27 @@ async function buscarVoluntarios(
             .orderBy(desc(voluntarioPerfil.criadoEm))
             .limit(filtros.pageSize)
             .offset((filtros.page - 1) * filtros.pageSize),
-        db.select({ total: count() }).from(voluntarioPerfil).where(where)
+        db
+            .select({ total: count() })
+            .from(voluntarioPerfil)
+            .innerJoin(user, eq(user.id, voluntarioPerfil.userId))
+            .where(where)
     ])
 
     return {
-        rows: linhas as LinhaVoluntario[],
+        rows: linhas.map((l) => ({
+            ...l,
+            nomeCompleto: nomeParaExibicao(l.nomeCompleto),
+            bairro: textoOuAnonimizado(l.bairro),
+            telefone: textoOuAnonimizado(l.telefone),
+            disponibilidade: l.disponibilidade as Disponibilidade[]
+        })),
         totalCount: total?.total ?? 0
     }
 }
 
 /** Voluntários aprovados — origem da lista de alocação (BR-VOL-05). */
-export async function listarVoluntariosAprovados(habilidadeId?: string): Promise<LinhaVoluntario[]> {
-    const { rows } = await listarVoluntarios({ page: 1, pageSize: 200, status: 'aprovado', habilidadeId })
+export async function listarVoluntariosAprovados(): Promise<LinhaVoluntario[]> {
+    const { rows } = await listarVoluntarios({ page: 1, pageSize: 1000, status: 'aprovado' })
     return rows
 }

@@ -23,8 +23,31 @@ import { ROLES, type Role } from './roles'
 export type IdGrupo =
     'principal' | 'pessoal' | 'voluntariado' | 'operacao' | 'estoque' | 'coordenacao' | 'administracao'
 
-/** Identificador de ícone, não um componente React. */
-export type NomeIcone = string
+/**
+ * Identificador de ícone, não um componente React. União fechada: um nome sem
+ * entrada em `ICONES` não compila, em vez de sumir do menu.
+ */
+export type NomeIcone =
+    | 'BellRing'
+    | 'Boxes'
+    | 'CalendarCheck'
+    | 'CalendarPlus'
+    | 'ClipboardList'
+    | 'FileSpreadsheet'
+    | 'HandHeart'
+    | 'House'
+    | 'LayoutDashboard'
+    | 'Megaphone'
+    | 'Package'
+    | 'PackageMinus'
+    | 'PackagePlus'
+    | 'ShieldAlert'
+    | 'Trash2'
+    | 'TriangleAlert'
+    | 'User'
+    | 'UserCheck'
+    | 'Users'
+    | 'Wrench'
 
 export type ItemNavegacao = {
     readonly href: string
@@ -128,7 +151,7 @@ export const NAVEGACAO: readonly ItemNavegacao[] = [
     },
     {
         href: '/conta/notificacoes',
-        rotulo: 'Notificações',
+        rotulo: 'Preferências de aviso',
         icone: 'BellRing',
         grupo: 'pessoal',
         // Sem regra em REGRAS_DE_ROTA: só sessão. Visível a todos os papéis

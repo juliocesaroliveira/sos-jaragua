@@ -85,10 +85,10 @@ export class VinculoExistenteError extends DomainError {
         super(
             'vinculo_existente',
             quantidade === undefined
-                ? 'Esta habilidade está vinculada a voluntários. Remova os vínculos antes de excluir.'
+                ? 'Esta habilidade está vinculada a voluntários. Para excluir, cada pessoa precisa retirá-la em Meus dados.'
                 : `Esta habilidade está vinculada a ${quantidade} ${
                       quantidade === 1 ? 'voluntário' : 'voluntários'
-                  }. Renomeie-a ou remova os vínculos antes de excluir.`
+                  }. Renomeie-a ou peça que a retirem em Meus dados.`
         )
         this.name = 'VinculoExistenteError'
     }

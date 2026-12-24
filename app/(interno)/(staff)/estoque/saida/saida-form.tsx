@@ -254,7 +254,7 @@ export function SaidaForm() {
                         const ultimaLinha = fields.length === 1
                         const escolha = escolhas[campo.id]
                         return (
-                            <div key={campo.id} className="flex items-start gap-2">
+                            <div key={campo.id} className="flex flex-col gap-2 sm:flex-row sm:items-start">
                                 <div className="min-w-0 flex-1">
                                     <Controller
                                         control={control}
@@ -304,25 +304,26 @@ export function SaidaForm() {
                                         }}
                                     />
                                 </div>
-                                <div className="w-32 shrink-0">
-                                    <Controller
-                                        control={control}
-                                        name={`linhas.${indice}.quantidade`}
-                                        render={({ field }) => (
-                                            <NumberInput
-                                                ref={field.ref}
-                                                id={`qtd-${idBase}-${indice}`}
-                                                label="Quantidade"
-                                                obrigatorio
-                                                min={0}
-                                                value={field.value}
-                                                onValueChange={field.onChange}
-                                                erro={errors.linhas?.[indice]?.quantidade?.message}
-                                            />
-                                        )}
-                                    />
-                                </div>
-                                {/*
+                                <div className="flex items-start gap-2">
+                                    <div className="flex-1 sm:w-32 sm:flex-none">
+                                        <Controller
+                                            control={control}
+                                            name={`linhas.${indice}.quantidade`}
+                                            render={({ field }) => (
+                                                <NumberInput
+                                                    ref={field.ref}
+                                                    id={`qtd-${idBase}-${indice}`}
+                                                    label="Quantidade"
+                                                    obrigatorio
+                                                    min={0}
+                                                    value={field.value}
+                                                    onValueChange={field.onChange}
+                                                    erro={errors.linhas?.[indice]?.quantidade?.message}
+                                                />
+                                            )}
+                                        />
+                                    </div>
+                                    {/*
                               Antes o botão apenas esmaecia e ficava mudo quando
                               sobrava uma linha só. A condição é a mesma; o que
                               muda é que agora ela se explica — `inativo` mantém
@@ -334,21 +335,22 @@ export function SaidaForm() {
                               acima, e a faixa de mensagem embaixo agora pode
                               crescer.
                             */}
-                                <div className="mt-7 shrink-0">
-                                    <Tooltip
-                                        conteudo={
-                                            ultimaLinha ? 'A saída precisa de ao menos uma linha' : 'Remover linha'
-                                        }
-                                        descricao={ultimaLinha}
-                                    >
-                                        <IconButton
-                                            aria-label="Remover linha"
-                                            icone={<Trash2 aria-hidden className="size-5" />}
-                                            variant="ghost"
-                                            inativo={ultimaLinha}
-                                            onClick={() => remove(indice)}
-                                        />
-                                    </Tooltip>
+                                    <div className="mt-7 shrink-0">
+                                        <Tooltip
+                                            conteudo={
+                                                ultimaLinha ? 'A saída precisa de ao menos uma linha' : 'Remover linha'
+                                            }
+                                            descricao={ultimaLinha}
+                                        >
+                                            <IconButton
+                                                aria-label="Remover linha"
+                                                icone={<Trash2 aria-hidden className="size-5" />}
+                                                variant="ghost"
+                                                inativo={ultimaLinha}
+                                                onClick={() => remove(indice)}
+                                            />
+                                        </Tooltip>
+                                    </div>
                                 </div>
                             </div>
                         )
@@ -408,7 +410,9 @@ export function SaidaForm() {
                                 const escolha = escolhas[fields[indice]?.id ?? '']
                                 const unidade = escolha?.item
                                     ? ABREVIACAO_UNIDADE[escolha.item.unidadeMedida]
-                                    : 'kit(s)'
+                                    : Number(linha.quantidade) === 1
+                                      ? 'kit'
+                                      : 'kits'
                                 return (
                                     <li key={fields[indice]?.id ?? indice} className="flex justify-between gap-4">
                                         <span className="min-w-0 break-words">{escolha?.descricao}</span>

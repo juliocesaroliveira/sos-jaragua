@@ -5,7 +5,7 @@ import { calcularFaixa, clampPagina, normalizarPaginacao } from './esquema'
 /**
  * Saneamento de parâmetros é a única regra pura desta feature — o resto é
  * apresentação. FR-012 (entradas inválidas viram o valor válido mais próximo,
- * sem erro) e FR-018 (padrão 20) vivem aqui.
+ * sem erro) e FR-018 (padrão) vivem aqui.
  */
 describe('normalizarPaginacao', () => {
     it('usa os padrões quando não há parâmetros', () => {

@@ -2,6 +2,8 @@ import 'server-only'
 import { desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/src/shared/db/postgres'
 import { notificacao } from '@/db/schema/notificacoes'
+import type { Role } from '@/src/shared/auth/roles'
+import { destinoDaNotificacao } from '../../domain/destino-notificacao'
 import type { EventoNotificacao } from '../../application/ports/notificacao-service'
 
 export type NotificacaoInApp = {
@@ -11,6 +13,8 @@ export type NotificacaoInApp = {
     mensagem: string
     lida: boolean
     criadoEm: string
+    /** Tela do assunto; `null` quando não há uma que esta pessoa acesse. */
+    destino: string | null
 }
 
 /**
@@ -62,7 +66,7 @@ export async function versaoNotificacoes(userId: string): Promise<string> {
  * **Não** cacheadas: o resultado depende de quem está autenticado, e
  * DESIGN.md §7 é explícito em nunca cachear dado derivado de sessão.
  */
-export async function lerEstadoNotificacoes(userId: string, limite = 30): Promise<EstadoNotificacoes> {
+export async function lerEstadoNotificacoes(userId: string, role: Role, limite = 30): Promise<EstadoNotificacoes> {
     const linhas = await db
         .select({
             id: notificacao.id,
@@ -71,6 +75,7 @@ export async function lerEstadoNotificacoes(userId: string, limite = 30): Promis
             mensagem: notificacao.mensagem,
             lida: notificacao.lida,
             criadoEm: notificacao.criadoEm,
+            contexto: notificacao.contexto,
             naoLidas: sql<number>`(count(*) filter (where not ${notificacao.lida}) over ())::int`,
             versao: expressaoVersao(true)
         })
@@ -86,7 +91,8 @@ export async function lerEstadoNotificacoes(userId: string, limite = 30): Promis
             titulo: l.titulo,
             mensagem: l.mensagem,
             lida: l.lida,
-            criadoEm: l.criadoEm.toISOString()
+            criadoEm: l.criadoEm.toISOString(),
+            destino: destinoDaNotificacao(l.tipo as EventoNotificacao, l.contexto, role)
         })),
         naoLidas: linhas[0]?.naoLidas ?? 0,
         versao: linhas[0]?.versao ?? '0:0:0'

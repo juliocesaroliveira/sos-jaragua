@@ -53,7 +53,10 @@ export async function lerNotificacoesDaSessao(request: Request): Promise<NextRes
     // Lista, contador e versão saem da mesma consulta: dois endpoints ou duas
     // leituras poderiam devolver estados de instantes diferentes, e o contador
     // é justamente o que não pode divergir da lista (SC-006).
-    return comCookies(NextResponse.json(await lerEstadoNotificacoes(ator.userId), { headers: SEM_CACHE }), setCookies)
+    return comCookies(
+        NextResponse.json(await lerEstadoNotificacoes(ator.userId, ator.role), { headers: SEM_CACHE }),
+        setCookies
+    )
 }
 
 /**

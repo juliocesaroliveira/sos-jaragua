@@ -5,6 +5,7 @@ import { Pencil, Plus, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Button } from '@/src/shared/ui/button/button'
+import { CampoBusca } from '@/src/shared/ui/campo-busca/campo-busca'
 import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
 import { Table, type ColunaTabela } from '@/src/shared/ui/table/table'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
@@ -23,15 +24,19 @@ import { UsuarioFormDialog } from './usuario-form-dialog'
  * hidratada do Server Component, as seguintes não recarregam a rota. Página e
  * tamanho continuam vivendo na URL, então a visão segue compartilhável.
  */
-export function TabelaUsuarios() {
+export function TabelaUsuarios({ busca }: { busca?: string }) {
     const queryClient = useQueryClient()
     const [dialogoAberto, setDialogoAberto] = useState(false)
     // `null` = modo cadastro; uma linha = modo edição, pré-preenchido (E-04).
     const [usuarioEditando, setUsuarioEditando] = useState<LinhaUsuario | null>(null)
 
-    const { rows, carregando, atualizando, erro, refetch, paginacao } = useListagemPaginada<LinhaUsuario>({
+    const { rows, carregando, atualizando, erro, refetch, paginacao, navegar } = useListagemPaginada<
+        LinhaUsuario,
+        { busca?: string }
+    >({
         chave: chaveUsuarios,
-        buscar: listarUsuariosAction
+        buscar: listarUsuariosAction,
+        filtros: { busca }
     })
 
     function abrirCadastro() {
@@ -78,7 +83,16 @@ export function TabelaUsuarios() {
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="flex justify-end">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div className="w-full sm:max-w-xs">
+                    <CampoBusca
+                        id="buscaUsuario"
+                        label="Buscar"
+                        placeholder="Nome ou e-mail"
+                        valor={busca}
+                        onBuscar={(termo) => navegar({ q: termo, page: undefined })}
+                    />
+                </div>
                 <Button iconeInicio={<Plus className="size-4" />} onClick={abrirCadastro}>
                     Nova conta
                 </Button>
@@ -104,7 +118,7 @@ export function TabelaUsuarios() {
                     dados={rows}
                     carregando={carregando}
                     atualizando={atualizando}
-                    vazio="Nenhuma conta cadastrada."
+                    vazio={busca ? 'Nenhuma conta encontrada com esta busca.' : 'Nenhuma conta cadastrada.'}
                     paginacao={paginacao}
                 />
             )}

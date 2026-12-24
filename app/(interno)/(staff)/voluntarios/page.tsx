@@ -2,6 +2,7 @@ import { HydrationBoundary } from '@tanstack/react-query'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
+import { termoDeBusca } from '@/src/shared/busca/termo-busca'
 import { normalizarPaginacao } from '@/src/shared/paginacao/esquema'
 import { chaveVoluntarios } from '@/src/shared/query'
 import { estadoHidratado } from '@/src/shared/query/hidratacao'
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 const STATUS_VALIDOS = ['pendente', 'aprovado', 'rejeitado'] as const
 
 type Props = {
-    searchParams: Promise<{ page?: string; pageSize?: string; status?: string; habilidade?: string }>
+    searchParams: Promise<{ page?: string; pageSize?: string; status?: string; habilidade?: string; q?: string }>
 }
 
 /** VOL-12 — base de voluntários com paginação server-side e filtros. */
@@ -29,7 +30,7 @@ export default function VoluntariosPage({ searchParams }: Props) {
             <header className="flex flex-col gap-1">
                 <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">Voluntários</h1>
                 <p className="text-base text-neutral-500 dark:text-neutral-400">
-                    Base cadastral, filtrável por status e habilidade.
+                    Base cadastral, com busca por nome ou e-mail e filtros por status e habilidade.
                 </p>
             </header>
 
@@ -51,7 +52,7 @@ async function Conteudo({ searchParams }: Props) {
     const status = STATUS_VALIDOS.includes(params.status as StatusVoluntarioFiltro)
         ? (params.status as StatusVoluntarioFiltro)
         : undefined
-    const filtros = { status, habilidadeId: params.habilidade }
+    const filtros = { status, habilidadeId: params.habilidade, busca: termoDeBusca(params.q) }
     const consulta = { ...normalizarPaginacao(params), ...filtros }
 
     const [pagina, habilidades] = await Promise.all([listarVoluntarios(consulta), listarHabilidades()])

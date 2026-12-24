@@ -509,6 +509,8 @@ cache, confere a Matriz de Visibilidade campo a campo e registra em auditoria.
 - **TanStack Table**: paginação **obrigatoriamente server-side** (NFR §2.1) — a Server
   Action/query de listagem recebe `{ page, pageSize, filtros, sort }` e retorna
   `{ rows, totalCount }`; nunca carrega a tabela inteira no cliente.
+- **Busca em listagem**: o termo vive na URL (`q`), saneado por `termoDeBusca` nos dois lados, e a
+  consulta com termo **não** usa `'use cache'` (seriam entradas de uso único).
 - **Restrição de Server Actions**: o Next.js despacha Server Actions **sequencialmente por
   cliente** (não em paralelo). Uma saída de kit com múltiplos componentes é **uma única**
   Server Action recebendo um payload em lote — nunca `Promise.all` de várias actions a
@@ -658,7 +660,7 @@ condicional que possa ser esquecido em um novo relatório).
     - **Consentimento**: opt-in explícito, desligado para todos por padrão
       (`preferencia_whatsapp`; ausência de linha = desligado), com histórico append-only em
       `consentimento_whatsapp`. Ativado na candidatura (caixa desmarcada) ou em Minha conta →
-      Notificações (`/conta/notificacoes`); revogado ali ou respondendo "SAIR".
+      Preferências de aviso (`/conta/notificacoes`); revogado ali ou respondendo "SAIR".
     - **Envio**: dentro de `enviarEmLote`, depois do sino e do e-mail. A elegibilidade (usuário
       ativo + opt-in + celular) é resolvida na hora e grava **uma** linha `notificacao_envio`
       por notificação no canal `whatsapp` (`pendente` ou `nao_enviado` com motivo), sob índice
@@ -695,6 +697,8 @@ condicional que possa ser esquecido em um novo relatório).
   fila, uma lista muito grande de destinatários pode se aproximar do limite de duração de
   função da Vercel — mitigar processando em chunks dentro da mesma invocação e, se
   necessário no futuro, migrar para um endpoint de fan-out; fora de escopo para o MVP.
+- **Aviso clicável**: o sino leva à tela do assunto. `destinoDaNotificacao` resolve o destino no
+  servidor, pelo evento e pelo papel atual; sem acesso à tela, o aviso não vira link.
 - **Alertas da gestão** (`cadastros_acumulados`, `estoque_critico`,
   `deficit_atendimento`): avaliados **depois das escritas que podem disparar a condição**,
   via `after()` (`src/modules/notificacoes/presentation/alertas.ts`) — saída/descarte →

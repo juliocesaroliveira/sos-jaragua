@@ -1,11 +1,11 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import { Check, UserMinus, UserPlus, X } from 'lucide-react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge, COR_STATUS_ATIVIDADE, ROTULO_STATUS_ATIVIDADE } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
+import { Combobox } from '@/src/shared/ui/combobox/combobox'
 import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
@@ -14,6 +14,8 @@ import { KanbanCard } from '@/src/shared/ui/kanban/kanban-card'
 import { Select } from '@/src/shared/ui/select/select'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
 import { avisar } from '@/src/shared/ui/toast/toast'
+import { contemTermo } from '@/src/shared/busca/termo-busca'
+import { ROTULO_DISPONIBILIDADE } from '@/src/modules/voluntariado/domain/candidatura'
 import type { AtividadeDetalhada, TurnoDetalhado } from '@/src/modules/voluntariado/presentation/queries/atividades'
 import type { LinhaVoluntario } from '@/src/modules/voluntariado/presentation/queries/candidaturas'
 import type { Lookup } from '@/src/modules/voluntariado/presentation/queries/lookups'
@@ -32,17 +34,14 @@ export function PainelEscala({
     atividade,
     voluntarios,
     habilidades,
-    habilidadeSelecionada,
     agora
 }: {
     atividade: AtividadeDetalhada
     voluntarios: LinhaVoluntario[]
     habilidades: Lookup[]
-    habilidadeSelecionada?: string
     /** Instante do servidor (ISO) — ler o relógio aqui divergiria na hidratação. */
     agora: string
 }) {
-    const router = useRouter()
     const [emAndamento, iniciarTransicao] = useTransition()
     const [turnoAlvo, setTurnoAlvo] = useState<TurnoDetalhado | null>(null)
     const [selecionado, setSelecionado] = useState<string[]>([])
@@ -58,14 +57,30 @@ export function PainelEscala({
         [turnoAlvo]
     )
 
-    const disponiveis = voluntarios.filter((v) => !jaAlocados.has(v.id))
+    const [habilidade, setHabilidade] = useState<string | undefined>()
+    const [termo, setTermo] = useState('')
+
+    const disponiveis = voluntarios.filter(
+        (v) => !jaAlocados.has(v.id) && (!habilidade || v.habilidades.includes(habilidade))
+    )
+    // Depois da escolha o campo mostra o nome da pessoa: não é uma nova busca.
+    const nomeEscolhido = voluntarios.find((v) => v.id === selecionado[0])?.nomeCompleto
+    const encontrados =
+        termo === nomeEscolhido ? disponiveis : disponiveis.filter((v) => contemTermo(v.nomeCompleto, termo))
+    const opcoes = encontrados.slice(0, MAXIMO_OPCOES).map((v) => ({
+        value: v.id,
+        label: v.nomeCompleto,
+        descricao: [v.disponibilidade.map((d) => ROTULO_DISPONIBILIDADE[d]).join(', '), v.habilidades.join(', ')]
+            .filter(Boolean)
+            .join(' · ')
+    }))
 
     function filtrarPorHabilidade(valores: string[]) {
-        const id = valores[0]
-        const url = new URL(window.location.href)
-        if (id) url.searchParams.set('habilidade', id)
-        else url.searchParams.delete('habilidade')
-        router.replace(`${url.pathname}${url.search}`)
+        setHabilidade(valores[0])
+        setSelecionado([])
+        setTermo('')
+        setConflito(null)
+        setErro(null)
     }
 
     function alocar() {
@@ -135,17 +150,6 @@ export function PainelEscala({
                 </Alert>
             )}
 
-            <div className="max-w-xs">
-                <Select
-                    id="filtroHabilidade"
-                    label="Filtrar voluntários por habilidade"
-                    placeholder="Todas as habilidades"
-                    opcoes={habilidades.map((h) => ({ value: h.id, label: h.nome }))}
-                    value={habilidadeSelecionada ? [habilidadeSelecionada] : []}
-                    onValueChange={filtrarPorHabilidade}
-                />
-            </div>
-
             {atividade.turnos.length === 0 ? (
                 <Alert tom="info" titulo="Esta atividade ainda não tem turnos" />
             ) : (
@@ -189,6 +193,7 @@ export function PainelEscala({
                                                     onClick={() => {
                                                         setTurnoAlvo(t)
                                                         setSelecionado([])
+                                                        setTermo('')
                                                         setErro(null)
                                                         setConflito(null)
                                                     }}
@@ -287,22 +292,40 @@ export function PainelEscala({
                         </Alert>
                     )}
 
+                    <Select
+                        id="filtroHabilidade"
+                        label="Habilidade"
+                        placeholder="Todas as habilidades"
+                        // Por nome: é o que a linha do voluntário traz, e o nome é único.
+                        opcoes={habilidades.map((h) => ({ value: h.nome, label: h.nome }))}
+                        value={habilidade ? [habilidade] : []}
+                        onValueChange={filtrarPorHabilidade}
+                    />
+
                     {disponiveis.length === 0 ? (
                         <Alert tom="info" titulo="Nenhum voluntário disponível">
                             Todos os voluntários aprovados com este filtro já estão neste turno.
                         </Alert>
                     ) : (
-                        <Select
+                        <Combobox
+                            // Trocar o turno ou o filtro recomeça a busca do zero.
+                            key={`${turnoAlvo?.id}-${habilidade ?? ''}`}
                             id="voluntario"
                             label="Voluntário"
                             obrigatorio
-                            opcoes={disponiveis.map((v) => ({
-                                value: v.id,
-                                label:
-                                    v.habilidades.length > 0
-                                        ? `${v.nomeCompleto} — ${v.habilidades.join(', ')}`
-                                        : v.nomeCompleto
-                            }))}
+                            placeholder="Digite o nome"
+                            mensagemVazia="Ninguém encontrado com este nome."
+                            opcoes={opcoes}
+                            onBuscar={setTermo}
+                            debounceMs={0}
+                            rodapeLista={
+                                encontrados.length > MAXIMO_OPCOES && (
+                                    <p className="px-3 py-2 text-sm text-neutral-500">
+                                        Mostrando {MAXIMO_OPCOES} de {encontrados.length}. Digite o nome para encontrar
+                                        os demais.
+                                    </p>
+                                )
+                            }
                             value={selecionado}
                             onValueChange={(valores) => {
                                 setSelecionado(valores)
@@ -335,6 +358,9 @@ export function PainelEscala({
         </>
     )
 }
+
+/** Limite de opções desenhadas: a lista pode ter centenas de pessoas. */
+const MAXIMO_OPCOES = 50
 
 const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
 const DATA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })

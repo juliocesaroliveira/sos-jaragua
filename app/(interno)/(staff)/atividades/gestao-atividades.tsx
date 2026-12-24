@@ -12,12 +12,16 @@ import { Button } from '@/src/shared/ui/button/button'
 import { ConfirmacaoDialog } from '@/src/shared/ui/confirmacao-dialog/confirmacao-dialog'
 import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { Formulario } from '@/src/shared/ui/formulario/formulario'
+import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
 import { Input } from '@/src/shared/ui/input/input'
 import { Menu } from '@/src/shared/ui/menu/menu'
 import { NumberInput } from '@/src/shared/ui/number-input/number-input'
 import { Select } from '@/src/shared/ui/select/select'
+import { ANEL_FOCO, cn } from '@/src/shared/ui/cn'
+import { plural } from '@/src/shared/texto/plural'
 import { avisar } from '@/src/shared/ui/toast/toast'
 import { DURACAO_TURNO_HORAS } from '@/src/modules/voluntariado/domain/turno'
+import type { StatusAtividade } from '@/src/modules/voluntariado/application/ports/atividade-repository'
 import type { LinhaAtividade } from '@/src/modules/voluntariado/presentation/queries/atividades'
 import type { Lookup } from '@/src/modules/voluntariado/presentation/queries/lookups'
 import { EditarAtividadeDialog } from './editar-atividade-dialog'
@@ -50,6 +54,8 @@ const CAMPOS = Object.keys(esquema.shape)
 
 type DadosFormulario = z.infer<typeof esquema>
 
+const SITUACOES: readonly StatusAtividade[] = ['aberta', 'encerrada', 'cancelada']
+
 const VALORES_INICIAIS: DadosFormulario = {
     titulo: '',
     categoriaId: '',
@@ -58,6 +64,7 @@ const VALORES_INICIAIS: DadosFormulario = {
     quantidadeTurnos: '2',
     vagasPorTurno: '5'
 }
+
 export function GestaoAtividades({
     atividades,
     categorias,
@@ -69,6 +76,7 @@ export function GestaoAtividades({
     podeGerirAtividade: boolean
 }) {
     const [emAndamento, iniciarTransicao] = useTransition()
+    const [status, setStatus] = useState<StatusAtividade | undefined>()
     const [criando, setCriando] = useState(false)
     const [editando, setEditando] = useState<LinhaAtividade | null>(null)
     /** Mudança de status que avisa as pessoas escaladas, à espera de confirmação. */
@@ -118,7 +126,10 @@ export function GestaoAtividades({
                 return
             }
 
-            avisar.sucesso('Atividade criada', `${dados.quantidadeTurnos} turno(s) de ${DURACAO_TURNO_HORAS}h gerados.`)
+            avisar.sucesso(
+                'Atividade criada',
+                `${plural(Number(dados.quantidadeTurnos), 'turno', 'turnos')} de ${DURACAO_TURNO_HORAS}h.`
+            )
             setCriando(false)
         })
     }
@@ -135,15 +146,31 @@ export function GestaoAtividades({
         })
     }
 
+    const visiveis = status ? atividades.filter((a) => a.status === status) : atividades
+
     return (
         <>
-            {podeGerirAtividade && (
-                <div className="flex justify-end">
-                    <Button iconeInicio={<Plus aria-hidden className="size-5" />} onClick={() => setCriando(true)}>
-                        Nova atividade
-                    </Button>
-                </div>
-            )}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                {atividades.length > 0 && (
+                    <div className="w-full sm:max-w-xs">
+                        <Select
+                            id="filtroSituacao"
+                            label="Situação"
+                            placeholder="Todas"
+                            opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_STATUS_ATIVIDADE[s] }))}
+                            value={status ? [status] : []}
+                            onValueChange={(v) => setStatus(v[0] as StatusAtividade | undefined)}
+                        />
+                    </div>
+                )}
+                {podeGerirAtividade && (
+                    <div className="sm:ml-auto">
+                        <Button iconeInicio={<Plus aria-hidden className="size-5" />} onClick={() => setCriando(true)}>
+                            Nova atividade
+                        </Button>
+                    </div>
+                )}
+            </div>
 
             {atividades.length === 0 ? (
                 <Alert tom="info" titulo="Nenhuma atividade cadastrada">
@@ -151,9 +178,11 @@ export function GestaoAtividades({
                         ? 'Crie uma atividade para começar a montar a escala de voluntários.'
                         : 'Quando a coordenação criar uma atividade, ela aparece aqui.'}
                 </Alert>
+            ) : visiveis.length === 0 ? (
+                <Alert tom="info" titulo="Nenhuma atividade nesta situação" />
             ) : (
                 <ul className="flex flex-col gap-3">
-                    {atividades.map((a) => {
+                    {visiveis.map((a) => {
                         // Só atividade aberta tem vaga a preencher.
                         const deficit = a.status === 'aberta' && a.vagasPreenchidas < a.vagasTotais
                         return (
@@ -177,8 +206,11 @@ export function GestaoAtividades({
                                         </Badge>
                                     </div>
                                     <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                                        {a.categoria} · {a.local} · {a.totalTurnos} turno(s)
+                                        {a.categoria} · {a.local} · {plural(a.totalTurnos, 'turno', 'turnos')}
                                     </p>
+                                    {a.inicio && a.fim && (
+                                        <p className="text-sm text-foreground">{formatarPeriodo(a.inicio, a.fim)}</p>
+                                    )}
                                     <p
                                         className={
                                             deficit
@@ -192,20 +224,24 @@ export function GestaoAtividades({
                                 </div>
 
                                 <div className="flex shrink-0 items-center gap-2">
-                                    <Link href={`/atividades/${a.id}`} prefetch={false}>
-                                        <Button
-                                            variant="secondary"
-                                            iconeInicio={<ClipboardList aria-hidden className="size-4" />}
-                                        >
-                                            Abrir escala
-                                        </Button>
+                                    <Link
+                                        href={`/atividades/${a.id}`}
+                                        prefetch={false}
+                                        className={cn(
+                                            'inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-base font-medium text-foreground hover:bg-surface-muted',
+                                            ANEL_FOCO
+                                        )}
+                                    >
+                                        <ClipboardList aria-hidden className="size-4" />
+                                        Abrir escala
                                     </Link>
                                     {podeGerirAtividade && (
                                         <Menu
                                             gatilho={
-                                                <Button
+                                                <IconButton
+                                                    aria-label={`Mais ações de ${a.titulo}`}
                                                     variant="secondary"
-                                                    iconeInicio={<MoreVertical className="size-4" />}
+                                                    icone={<MoreVertical aria-hidden className="size-4" />}
                                                 />
                                             }
                                             itens={[
@@ -379,4 +415,16 @@ export function GestaoAtividades({
             </Dialog>
         </>
     )
+}
+
+const DIA = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
+const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
+
+/** "28/12/2026, 08:00 às 16:00", ou com as duas datas quando atravessa dias. */
+function formatarPeriodo(inicioIso: string, fimIso: string) {
+    const [inicio, fim] = [new Date(inicioIso), new Date(fimIso)]
+    const de = `${DIA.format(inicio)}, ${HORA.format(inicio)}`
+    return DIA.format(inicio) === DIA.format(fim)
+        ? `${de} às ${HORA.format(fim)}`
+        : `${de} até ${DIA.format(fim)}, ${HORA.format(fim)}`
 }

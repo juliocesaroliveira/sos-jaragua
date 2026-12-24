@@ -1,3 +1,4 @@
+import { diaEmBrasilia } from '@/src/shared/fuso/brasilia'
 import { DomainError, ValidacaoError, falha, ok, type Result } from '@/src/shared/kernel'
 import type { CategoriaItem, CondicaoItem, UnidadeMedida } from './item'
 import { validarEstoqueMinimo } from './estoque-minimo'
@@ -74,13 +75,9 @@ export function validarEntrada(dados: DadosEntrada, hoje: Date = new Date()): Re
 
 /**
  * Compara apenas a **data** (não o instante): um item que vence hoje ainda é
- * válido hoje.
+ * válido hoje. "Hoje" é o dia de Brasília: o servidor roda em UTC e, depois das
+ * 21h, já estaria no dia seguinte.
  */
 export function validadeEstaVencida(dataValidade: string, hoje: Date = new Date()): boolean {
-    const hojeISO = `${hoje.getFullYear()}-${dois(hoje.getMonth() + 1)}-${dois(hoje.getDate())}`
-    return dataValidade.slice(0, 10) < hojeISO
-}
-
-function dois(n: number): string {
-    return String(n).padStart(2, '0')
+    return dataValidade.slice(0, 10) < diaEmBrasilia(hoje)
 }

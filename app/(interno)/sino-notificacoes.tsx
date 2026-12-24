@@ -1,13 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import Link from 'next/link'
+import { useState, type ReactNode } from 'react'
 import { Bell, CheckSquare } from 'lucide-react'
 import { Badge } from '@/src/shared/ui/badge/badge'
 import { Button } from '@/src/shared/ui/button/button'
 import { Drawer } from '@/src/shared/ui/drawer/drawer'
 import { IconButton } from '@/src/shared/ui/icon-button/icon-button'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
-import { cn } from '@/src/shared/ui/cn'
+import { ANEL_FOCO, cn } from '@/src/shared/ui/cn'
+import { plural } from '@/src/shared/texto/plural'
 import type { EstadoNotificacoes } from '@/src/modules/notificacoes/presentation/queries/notificacoes'
 import { useNotificacoes } from '@/src/modules/notificacoes/presentation/client/use-notificacoes'
 
@@ -25,7 +27,8 @@ const COR_POR_EVENTO: Record<string, 'info' | 'success' | 'warning' | 'danger' |
     broadcast_urgencia: 'danger',
     cadastros_acumulados: 'info',
     estoque_critico: 'warning',
-    deficit_atendimento: 'danger'
+    deficit_atendimento: 'danger',
+    inscricao_turno: 'info'
 }
 
 const ROTULO_POR_EVENTO: Record<string, string> = {
@@ -36,7 +39,8 @@ const ROTULO_POR_EVENTO: Record<string, string> = {
     broadcast_urgencia: 'Urgência',
     cadastros_acumulados: 'Cadastros',
     estoque_critico: 'Estoque',
-    deficit_atendimento: 'Déficit'
+    deficit_atendimento: 'Déficit',
+    inscricao_turno: 'Inscrição'
 }
 
 /**
@@ -62,7 +66,8 @@ export function SinoNotificacoes(semente: EstadoNotificacoes) {
 
     // Um rótulo só para o nome acessível e para a dica (C-04.3). A contagem
     // entra nos dois: quem aponta o sino vê quantas há sem precisar abri-lo.
-    const rotuloSino = totalNaoLidas > 0 ? `Notificações (${totalNaoLidas} não lidas)` : 'Notificações'
+    const rotuloSino =
+        totalNaoLidas > 0 ? `Notificações (${plural(totalNaoLidas, 'não lida', 'não lidas')})` : 'Notificações'
 
     return (
         <>
@@ -89,7 +94,7 @@ export function SinoNotificacoes(semente: EstadoNotificacoes) {
                 onOpenChange={setAberto}
                 lado="right"
                 titulo="Notificações"
-                descricao={totalNaoLidas > 0 ? `${totalNaoLidas} não lida(s)` : 'Tudo em dia'}
+                descricao={totalNaoLidas > 0 ? plural(totalNaoLidas, 'não lida', 'não lidas') : 'Tudo em dia'}
                 acoes={
                     totalNaoLidas > 0 && (
                         <Button
@@ -111,15 +116,13 @@ export function SinoNotificacoes(semente: EstadoNotificacoes) {
                     <ul className="flex flex-col gap-2">
                         {lista.map((n) => (
                             <li key={n.id}>
-                                <button
-                                    type="button"
-                                    onClick={() => abrirEMarcar(n.id, n.lida)}
-                                    className={cn(
-                                        'flex w-full flex-col gap-1 rounded-xl border p-3 text-left',
-                                        n.lida
-                                            ? 'border-border bg-surface'
-                                            : 'border-primary-300 bg-primary-50 dark:border-primary-800 dark:bg-primary-950'
-                                    )}
+                                <CartaoAviso
+                                    destino={n.destino}
+                                    lida={n.lida}
+                                    onClick={() => {
+                                        abrirEMarcar(n.id, n.lida)
+                                        if (n.destino) setAberto(false)
+                                    }}
                                 >
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Badge cor={COR_POR_EVENTO[n.tipo] ?? 'neutral'}>
@@ -129,13 +132,43 @@ export function SinoNotificacoes(semente: EstadoNotificacoes) {
                                     </div>
                                     <p className="text-sm text-neutral-600 dark:text-neutral-300">{n.mensagem}</p>
                                     <span className="text-xs text-neutral-500">{formatarDataHora(n.criadoEm)}</span>
-                                </button>
+                                </CartaoAviso>
                             </li>
                         ))}
                     </ul>
                 )}
             </Drawer>
         </>
+    )
+}
+
+/** Link quando o aviso tem uma tela a abrir; botão quando só pode ser marcado como lido. */
+function CartaoAviso({
+    destino,
+    lida,
+    onClick,
+    children
+}: {
+    destino: string | null
+    lida: boolean
+    onClick: () => void
+    children: ReactNode
+}) {
+    const classes = cn(
+        'flex w-full flex-col gap-1 rounded-xl border p-3 text-left',
+        ANEL_FOCO,
+        lida
+            ? 'border-border bg-surface'
+            : 'border-primary-300 bg-primary-50 dark:border-primary-800 dark:bg-primary-950'
+    )
+    return destino ? (
+        <Link href={destino} prefetch={false} onClick={onClick} className={cn(classes, 'hover:bg-surface-muted')}>
+            {children}
+        </Link>
+    ) : (
+        <button type="button" onClick={onClick} className={classes}>
+            {children}
+        </button>
     )
 }
 

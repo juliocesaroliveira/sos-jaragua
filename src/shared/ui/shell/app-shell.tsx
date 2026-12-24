@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ItemNavegacao } from '../../auth/navegacao'
+import { ANEL_FOCO, cn } from '../cn'
 import { GavetaNavegacao } from './gaveta-navegacao'
 import { SidebarNav } from './sidebar-nav'
 import { Topbar } from './topbar'
@@ -87,6 +88,16 @@ export function AppShell({ itens, nome, rotuloRole, notificacoes, children }: Ap
               passa a ser o documento. Não reintroduzir `overflow-y-auto` aqui
               nem no `<main>`.
             */}
+            {/* Primeira parada do Tab: sem ele, são dezenas de controles até o conteúdo. */}
+            <a
+                href="#conteudo"
+                className={cn(
+                    'sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:border focus:border-border focus:bg-surface focus:px-4 focus:py-3 focus:font-medium focus:text-foreground',
+                    ANEL_FOCO
+                )}
+            >
+                Pular para o conteúdo
+            </a>
             <div className="flex min-h-dvh flex-col lg:flex-row">
                 <SidebarNav itens={itens} />
 
@@ -100,7 +111,9 @@ export function AppShell({ itens, nome, rotuloRole, notificacoes, children }: Ap
                         onSair={sair}
                     />
 
-                    <main className="min-w-0 flex-1 p-4">{children}</main>
+                    <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-20 p-4 outline-none">
+                        {children}
+                    </main>
                 </div>
             </div>
 

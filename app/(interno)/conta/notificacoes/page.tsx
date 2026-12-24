@@ -8,7 +8,7 @@ import { estadoPreferenciaWhatsapp } from '@/src/modules/notificacoes/presentati
 import { PreferenciaWhatsapp } from './preferencia-whatsapp'
 
 export const metadata: Metadata = {
-    title: 'Notificações — SOS Jaraguá'
+    title: 'Preferências de aviso — SOS Jaraguá'
 }
 
 /**
@@ -37,7 +37,7 @@ export default function NotificacoesPage() {
     return (
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-4">
             <header className="flex flex-col gap-1">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">Notificações</h1>
+                <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">Preferências de aviso</h1>
                 <p className="text-base text-neutral-500 dark:text-neutral-400">
                     Os avisos sempre aparecem no sino do sistema. Os mais importantes também vão por e-mail — e, se você
                     quiser, pelo WhatsApp.

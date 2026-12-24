@@ -1,5 +1,6 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { db, type Transacao } from '@/src/shared/db/postgres'
+import { contemTexto } from '@/src/shared/db/postgres/busca'
 import { account, session, user } from '@/db/schema/identidade'
 import type { Role } from '@/src/shared/auth/roles'
 import type { LinhaUsuario, UsuarioRepository } from '../../application/ports/usuario-repository'
@@ -54,7 +55,11 @@ const POSSUI_SENHA_PROPRIA = sql<boolean>`exists (
 
 export function criarUsuarioRepository(executor: Executor = db): UsuarioRepository {
     return {
-        async listar({ page, pageSize }) {
+        async listar({ page, pageSize, busca }) {
+            const where = and(
+                naoEhUsuarioRemovido,
+                busca ? or(contemTexto(user.name, busca), contemTexto(user.email, busca)) : undefined
+            )
             const [linhas, [total]] = await Promise.all([
                 executor
                     .select({
@@ -66,11 +71,11 @@ export function criarUsuarioRepository(executor: Executor = db): UsuarioReposito
                         podeTrocarSenha: POSSUI_SENHA_PROPRIA
                     })
                     .from(user)
-                    .where(naoEhUsuarioRemovido)
+                    .where(where)
                     .orderBy(desc(user.createdAt))
                     .limit(pageSize)
                     .offset((page - 1) * pageSize),
-                executor.select({ total: count() }).from(user).where(naoEhUsuarioRemovido)
+                executor.select({ total: count() }).from(user).where(where)
             ])
 
             return {
