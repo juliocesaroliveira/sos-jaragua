@@ -28,7 +28,11 @@ const MODO: Record<string, string> = {
     sem_dependentes: 'Sem dependentes'
 }
 
-const dataHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' })
+const dataHora = new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+    timeZone: 'America/Sao_Paulo'
+})
 const numero = new Intl.NumberFormat('pt-BR')
 
 /**

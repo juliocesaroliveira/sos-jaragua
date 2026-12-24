@@ -71,8 +71,8 @@ export function ExcluirHabilidadeDialog({ open, onOpenChange, onSucesso, habilid
                         {vinculados === 1
                             ? '1 voluntário declara esta habilidade.'
                             : `${vinculados} voluntários declaram esta habilidade.`}{' '}
-                        Renomeie-a ou remova os vínculos antes de excluir — nenhuma declaração de voluntário é apagada
-                        por esta tela.
+                        Você pode renomeá-la. Para excluir, cada voluntário precisa retirá-la do próprio cadastro, em
+                        Meus dados.
                     </p>
                 </Alert>
             )}

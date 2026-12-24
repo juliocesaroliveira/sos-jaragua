@@ -2,7 +2,7 @@ import 'server-only'
 import { and, asc, count, desc, eq, gte, lt, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { db, ordemAlfabetica } from '@/src/shared/db/postgres'
 import { descarte, entrada, item, kit, saida, saidaItem, saldoEstoque } from '@/db/schema/estoque'
-import { escaparLike } from '@/src/shared/busca/escapar-like'
+import { contemTexto } from '@/src/shared/db/postgres/busca'
 import { itensCriticos, limiarDoItem } from '../../domain/estoque-minimo'
 import { paraNumero } from '../../domain/quantidade'
 import type { CategoriaItem, CondicaoItem, TipoSaida, UnidadeMedida } from '../../domain/item'
@@ -28,11 +28,6 @@ export type Janela = { limite: number; deslocamento: number }
 
 function noIntervalo(coluna: AnyColumn, intervalo: Intervalo): SQL {
     return and(gte(coluna, intervalo.inicio), lt(coluna, intervalo.fimExclusivo))!
-}
-
-/** Contém o termo, sem acento e sem caixa — mesma semântica do Lookup (021). */
-function contemTexto(coluna: AnyColumn, termo: string): SQL {
-    return sql`f_unaccent(${coluna}) ilike '%' || f_unaccent(${escaparLike(termo)}) || '%' escape '\\'`
 }
 
 // -- R-01 Inventário atual ------------------------------------------------------

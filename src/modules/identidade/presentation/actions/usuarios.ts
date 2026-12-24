@@ -9,6 +9,7 @@ import { ROLES } from '@/src/shared/auth/roles'
 import { comAtorDaSessao, obterSessao } from '@/src/shared/auth/sessao'
 import { autenticacaoService } from '../../infrastructure/better-auth/autenticacao-service'
 import { criarUsuarioRepository } from '../../infrastructure/drizzle/usuario-repository'
+import { termoDeBusca } from '@/src/shared/busca/termo-busca'
 import { listarUsuarios, type LinhaUsuario } from '../queries/usuarios'
 import { CriarUsuarioUseCase } from '../../application/use-cases/criar-usuario'
 import { EditarUsuarioUseCase } from '../../application/use-cases/editar-usuario'
@@ -117,5 +118,7 @@ export async function listarUsuariosAction(entrada: unknown): Promise<ResultadoA
         return erroAction('nao_autorizado', 'Você não tem permissão para consultar contas.')
     }
 
-    return { ok: true, valor: await listarUsuarios(normalizarPaginacao(entrada)) }
+    const busca = termoDeBusca((entrada as { busca?: unknown } | null | undefined)?.busca)
+
+    return { ok: true, valor: await listarUsuarios({ ...normalizarPaginacao(entrada), busca }) }
 }

@@ -5,7 +5,7 @@ import { validadeEstaVencida, validarEntrada } from './entrada'
  * TEST-02 — BRD §4.1: item perecível exige data de validade, e o sistema deve
  * "bloquear inserção de data retroativa (vencida)".
  */
-const HOJE = new Date(2026, 7, 9) // 09/08/2026 local
+const HOJE = new Date('2026-08-09T15:00:00Z') // 09/08/2026, 12h em Brasília
 
 const BASE = {
     itemId: '11111111-1111-1111-1111-111111111111',
@@ -23,6 +23,12 @@ describe('validadeEstaVencida', () => {
     it('não considera vencido o que vence hoje', () => {
         // Um item que vence hoje ainda pode ser distribuído hoje.
         expect(validadeEstaVencida('2026-08-09', HOJE)).toBe(false)
+    })
+
+    it('às 22h de Brasília, com o servidor já no dia seguinte em UTC, hoje ainda é hoje', () => {
+        const noite = new Date('2026-08-10T01:00:00Z')
+        expect(validadeEstaVencida('2026-08-09', noite)).toBe(false)
+        expect(validadeEstaVencida('2026-08-08', noite)).toBe(true)
     })
 
     it('não considera vencido o futuro', () => {

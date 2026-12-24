@@ -10,7 +10,7 @@ import type { LinhaUsuario } from '../../application/ports/usuario-repository'
 
 export type { LinhaUsuario }
 
-export type FiltrosUsuarios = ParametrosPaginacao
+export type FiltrosUsuarios = ParametrosPaginacao & { busca?: string }
 
 /**
  * Listagem paginada de todas as contas (contracts/gestao-usuarios.md L-01..L-03).
@@ -25,12 +25,21 @@ export type FiltrosUsuarios = ParametrosPaginacao
  * cada combinação é uma entrada própria, que é o comportamento correto.
  */
 export async function listarUsuarios(filtros: FiltrosUsuarios): Promise<PaginaDe<LinhaUsuario>> {
+    // Sem cache com termo digitado: seriam entradas de uso único.
+    return filtros.busca ? paginarUsuarios(filtros) : listarUsuariosCacheado(filtros)
+}
+
+async function listarUsuariosCacheado(filtros: FiltrosUsuarios): Promise<PaginaDe<LinhaUsuario>> {
     'use cache'
     cacheTag(CACHE_TAGS.identidadeListagem)
     cacheLife(CACHE_LIFE.medio)
 
+    return paginarUsuarios(filtros)
+}
+
+function paginarUsuarios(filtros: FiltrosUsuarios): Promise<PaginaDe<LinhaUsuario>> {
     const repositorio = criarUsuarioRepository()
-    return paginarComClamp(filtros, (p) => repositorio.listar(p))
+    return paginarComClamp(filtros, (p) => repositorio.listar({ ...filtros, ...p }))
 }
 
 /**

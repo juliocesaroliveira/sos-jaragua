@@ -604,6 +604,8 @@ têm botão de fechar com dica. É seguro porque o conteúdo da dica não recebe
   `py-3`), cabeçalho `text-xs font-semibold uppercase text-neutral-500`, linha com hover
   `bg-surface-muted`, linha clicável quando aplicável mantém o touch target de 44px em
   cada célula de ação.
+- **Celular**: abaixo de `md` cada linha vira um cartão, com a primeira coluna como título e o
+  cabeçalho ao lado dos demais valores. Não há rolagem lateral.
 - **Linha acionável (021)**: com `onLinhaClick`, cada linha é focável (`tabIndex=0`), ativa
   com Enter/Espaço e mostra anel de foco — clicar na linha nunca depende só do mouse.
   `linhaDesabilitada` torna uma linha visível, mas inerte (`aria-disabled`, atenuada, fora da

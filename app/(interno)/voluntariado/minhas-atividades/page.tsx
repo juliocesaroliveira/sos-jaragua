@@ -6,7 +6,9 @@ import { Badge, COR_STATUS_ATIVIDADE, ROTULO_STATUS_ATIVIDADE } from '@/src/shar
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { exigirRoles } from '@/src/shared/auth/sessao'
 import { listarMinhasAtividades, type MinhaAtividade } from '@/src/modules/voluntariado/presentation/queries/atividades'
+import { validarDesistencia } from '@/src/modules/voluntariado/domain/inscricao'
 import { separarMinhasAtividades } from '@/src/modules/voluntariado/presentation/separar-minhas-atividades'
+import { DesistirTurno } from './desistir-turno'
 
 export const metadata: Metadata = {
     title: 'Minhas atividades — SOS Jaraguá'
@@ -46,7 +48,8 @@ async function Lista() {
     )
     const atividades = await listarMinhasAtividades(ator.userId)
 
-    const { proximos, historico } = separarMinhasAtividades(atividades, new Date())
+    const agora = new Date()
+    const { proximos, historico } = separarMinhasAtividades(atividades, agora)
 
     return (
         <>
@@ -59,7 +62,7 @@ async function Lista() {
                     . Se a coordenação escalar você, o turno aparece aqui e você recebe uma notificação.
                 </Alert>
             ) : (
-                <ListaDeTurnos turnos={proximos} />
+                <ListaDeTurnos turnos={proximos} agora={agora} />
             )}
 
             {historico.length > 0 && (
@@ -74,7 +77,8 @@ async function Lista() {
     )
 }
 
-function ListaDeTurnos({ turnos }: { turnos: MinhaAtividade[] }) {
+/** `agora` só nos próximos: é o que oferece a desistência, dentro do prazo. */
+function ListaDeTurnos({ turnos, agora }: { turnos: MinhaAtividade[]; agora?: Date }) {
     return (
         <ul className="flex flex-col gap-3">
             {turnos.map((a) => (
@@ -94,6 +98,16 @@ function ListaDeTurnos({ turnos }: { turnos: MinhaAtividade[] }) {
                     <p className="text-sm text-neutral-500 dark:text-neutral-400">
                         {a.categoria} · {a.local}
                     </p>
+                    {agora &&
+                        a.statusAtividade === 'aberta' &&
+                        validarDesistencia({ inicio: new Date(a.inicio), agora }).ok && (
+                            <DesistirTurno
+                                atividadeId={a.atividadeId}
+                                alocacaoId={a.alocacaoId}
+                                titulo={a.titulo}
+                                horario={`${formatarDataCompleta(a.inicio)}, das ${formatarHora(a.inicio)} às ${formatarHora(a.fim)}`}
+                            />
+                        )}
                 </li>
             ))}
         </ul>

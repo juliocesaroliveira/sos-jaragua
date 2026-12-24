@@ -97,7 +97,7 @@ describe('GET /api/notificacoes — com sessão', () => {
         await GET('outra')
 
         expect(versaoNotificacoes).toHaveBeenCalledWith('user-1')
-        expect(lerEstadoNotificacoes).toHaveBeenCalledWith('user-1')
+        expect(lerEstadoNotificacoes).toHaveBeenCalledWith('user-1', 'voluntario')
     })
 
     it('versão igual à atual: 204 sem corpo e sem ler a lista', async () => {

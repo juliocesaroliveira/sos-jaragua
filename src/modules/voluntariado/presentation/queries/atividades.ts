@@ -1,6 +1,6 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, max, min, sql } from 'drizzle-orm'
 import { db, ordemAlfabetica } from '@/src/shared/db/postgres'
 import { user } from '@/db/schema/identidade'
 import { alocacao, atividade, atividadeCategoria, turno, voluntarioPerfil } from '@/db/schema/voluntariado'
@@ -19,6 +19,9 @@ export type LinhaAtividade = {
     totalTurnos: number
     vagasTotais: number
     vagasPreenchidas: number
+    /** Início do primeiro turno e fim do último; `null` sem turnos. */
+    inicio: string | null
+    fim: string | null
 }
 
 /**
@@ -51,7 +54,9 @@ export async function listarAtividades(): Promise<LinhaAtividade[]> {
             status: atividade.status,
             totalTurnos: sql<number>`count(${turno.id})::int`,
             vagasTotais: sql<number>`coalesce(sum(${turno.vagas}), 0)::int`,
-            vagasPreenchidas: sql<number>`coalesce(sum(${CONFIRMADOS_NO_TURNO}), 0)::int`
+            vagasPreenchidas: sql<number>`coalesce(sum(${CONFIRMADOS_NO_TURNO}), 0)::int`,
+            inicio: min(turno.inicio),
+            fim: max(turno.fim)
         })
         .from(atividade)
         .innerJoin(atividadeCategoria, eq(atividadeCategoria.id, atividade.categoriaId))
@@ -59,7 +64,11 @@ export async function listarAtividades(): Promise<LinhaAtividade[]> {
         .groupBy(atividade.id, atividadeCategoria.nome)
         .orderBy(desc(atividade.criadoEm))
 
-    return linhas as LinhaAtividade[]
+    return linhas.map((l) => ({
+        ...(l as Omit<LinhaAtividade, 'inicio' | 'fim'>),
+        inicio: l.inicio?.toISOString() ?? null,
+        fim: l.fim?.toISOString() ?? null
+    }))
 }
 
 export type AlocadoNoTurno = {

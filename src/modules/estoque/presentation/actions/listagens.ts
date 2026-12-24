@@ -3,6 +3,7 @@
 import { z } from '@/src/shared/validacao/zod-ptbr'
 import { erroAction, type ResultadoAction } from '@/src/shared/kernel'
 import { normalizarPaginacao, type PaginaDe } from '@/src/shared/paginacao/esquema'
+import { termoDeBusca } from '@/src/shared/busca/termo-busca'
 import { podeAcessar } from '@/src/shared/auth/rotas'
 import { obterSessao } from '@/src/shared/auth/sessao'
 import { CATEGORIAS_ITEM } from '../../domain/item'
@@ -23,7 +24,8 @@ import { listarEstoque, type ItemComSaldo } from '../queries/estoque'
 
 const esquemaFiltrosEstoque = z
     .object({
-        categoria: z.enum(CATEGORIAS_ITEM).optional().catch(undefined)
+        categoria: z.enum(CATEGORIAS_ITEM).optional().catch(undefined),
+        situacao: z.enum(['abaixo']).optional().catch(undefined)
     })
     .catch({})
 
@@ -33,6 +35,10 @@ export async function listarEstoqueAction(entrada: unknown): Promise<ResultadoAc
         return erroAction('nao_autorizado', 'Você não tem permissão para consultar o estoque.')
     }
 
-    const filtros = { ...normalizarPaginacao(entrada), ...esquemaFiltrosEstoque.parse(entrada ?? {}) }
+    const filtros = {
+        ...normalizarPaginacao(entrada),
+        ...esquemaFiltrosEstoque.parse(entrada ?? {}),
+        busca: termoDeBusca((entrada as { busca?: unknown } | null | undefined)?.busca)
+    }
     return { ok: true, valor: await listarEstoque(filtros) }
 }

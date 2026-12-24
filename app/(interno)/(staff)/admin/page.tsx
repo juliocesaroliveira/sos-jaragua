@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { exigirAcessoA } from '@/src/shared/auth/sessao'
+import { termoDeBusca } from '@/src/shared/busca/termo-busca'
 import { normalizarPaginacao } from '@/src/shared/paginacao/esquema'
 import { chaveUsuarios } from '@/src/shared/query'
 import { estadoHidratado } from '@/src/shared/query/hidratacao'
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 export const instant = false
 
 type Props = {
-    searchParams: Promise<{ page?: string; pageSize?: string }>
+    searchParams: Promise<{ page?: string; pageSize?: string; q?: string }>
 }
 
 /**
@@ -56,12 +57,14 @@ export default async function AdminPage({ searchParams }: Props) {
  * `useQuery` não procura, disparando um POST redundante no primeiro render.
  */
 async function Conteudo({ searchParams }: Props) {
-    const params = normalizarPaginacao(await searchParams)
+    const parametros = await searchParams
+    const busca = termoDeBusca(parametros.q)
+    const params = { ...normalizarPaginacao(parametros), busca }
     const pagina = await listarUsuarios(params)
 
     return (
         <HydrationBoundary state={estadoHidratado([{ chave: chaveUsuarios(params), dados: pagina }])}>
-            <TabelaUsuarios />
+            <TabelaUsuarios busca={busca} />
         </HydrationBoundary>
     )
 }

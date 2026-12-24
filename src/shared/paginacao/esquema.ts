@@ -15,7 +15,7 @@ import { TAMANHO_PAGINA_PADRAO, ehTamanhoPagina } from './constantes'
 /**
  * `pageSize` é `number`, não `TamanhoPagina`: as opções 5/10/20/50 são uma
  * restrição da **interface**. Leituras internas legítimas usam outros tamanhos
- * (`listarVoluntariosAprovados` pede 200 de uma vez), e amarrá-las ao seletor
+ * (`listarVoluntariosAprovados` pede 1.000 de uma vez), e amarrá-las ao seletor
  * do rodapé seria acoplar o servidor a uma decisão de tela. O que chega pela
  * URL continua restrito à lista, via `esquemaPaginacao`.
  */

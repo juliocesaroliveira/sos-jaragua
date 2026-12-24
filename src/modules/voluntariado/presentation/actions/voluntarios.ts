@@ -3,6 +3,7 @@
 import { z } from '@/src/shared/validacao/zod-ptbr'
 import { erroAction, type ResultadoAction } from '@/src/shared/kernel'
 import { normalizarPaginacao, type PaginaDe } from '@/src/shared/paginacao/esquema'
+import { termoDeBusca } from '@/src/shared/busca/termo-busca'
 import { podeAcessar } from '@/src/shared/auth/rotas'
 import { obterSessao } from '@/src/shared/auth/sessao'
 import { listarVoluntarios, type LinhaVoluntario } from '../queries/candidaturas'
@@ -30,6 +31,10 @@ export async function listarVoluntariosAction(entrada: unknown): Promise<Resulta
         return erroAction('nao_autorizado', 'Você não tem permissão para consultar voluntários.')
     }
 
-    const filtros = { ...normalizarPaginacao(entrada), ...esquemaFiltros.parse(entrada ?? {}) }
+    const filtros = {
+        ...normalizarPaginacao(entrada),
+        ...esquemaFiltros.parse(entrada ?? {}),
+        busca: termoDeBusca((entrada as { busca?: unknown } | null | undefined)?.busca)
+    }
     return { ok: true, valor: await listarVoluntarios(filtros) }
 }

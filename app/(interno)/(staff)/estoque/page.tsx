@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { obterSessao } from '@/src/shared/auth/sessao'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
+import { termoDeBusca } from '@/src/shared/busca/termo-busca'
 import { normalizarPaginacao } from '@/src/shared/paginacao/esquema'
 import { chaveEstoque } from '@/src/shared/query'
 import { estadoHidratado } from '@/src/shared/query/hidratacao'
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 }
 
 type Props = {
-    searchParams: Promise<{ page?: string; pageSize?: string; categoria?: string }>
+    searchParams: Promise<{ page?: string; pageSize?: string; categoria?: string; situacao?: string; q?: string }>
 }
 
 /** EST-12 — inventário atual, servido pelo saldo materializado (NFR §4.1). */
@@ -43,7 +44,12 @@ async function Conteudo({ searchParams }: Props) {
         ? (params.categoria as CategoriaItem)
         : undefined
 
-    const consulta = { ...normalizarPaginacao(params), categoria }
+    const filtros = {
+        categoria,
+        situacao: params.situacao === 'abaixo' ? ('abaixo' as const) : undefined,
+        busca: termoDeBusca(params.q)
+    }
+    const consulta = { ...normalizarPaginacao(params), ...filtros }
     const [pagina, ator] = await Promise.all([listarEstoque(consulta), obterSessao()])
     // Só decide o que aparece; a autorização real está na action.
     const podeEditarItem = ator?.role === 'coordenador' || ator?.role === 'administrador'
@@ -52,7 +58,7 @@ async function Conteudo({ searchParams }: Props) {
         <HydrationBoundary state={estadoHidratado([{ chave: chaveEstoque(consulta), dados: pagina }])}>
             {/* Para exibir "Padrão (N)" no mínimo dos itens que herdam o global (feature 020). */}
             <TabelaEstoque
-                categoria={categoria}
+                filtros={filtros}
                 limiarGlobal={limiarEstoqueMinimoGlobal()}
                 podeEditarItem={podeEditarItem}
             />

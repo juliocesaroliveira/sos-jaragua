@@ -11,6 +11,14 @@
  */
 export const FUSO_BRASILIA = 'America/Sao_Paulo'
 
+/** `sv-SE` formata como `AAAA-MM-DD`. */
+const DIA = new Intl.DateTimeFormat('sv-SE', { timeZone: FUSO_BRASILIA })
+
+/** Dia do calendário em Brasília naquele instante (`AAAA-MM-DD`). */
+export function diaEmBrasilia(instante: Date): string {
+    return DIA.format(instante)
+}
+
 const DATA_HORA_LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/
 
 const DESLOCAMENTO = new Intl.DateTimeFormat('en-US', { timeZone: FUSO_BRASILIA, timeZoneName: 'longOffset' })

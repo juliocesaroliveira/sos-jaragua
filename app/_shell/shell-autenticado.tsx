@@ -39,7 +39,7 @@ export async function ShellAutenticado({ ator, children }: { ator: SessaoAtor; c
     // continua valendo a pena — é o que evita abrir o sino vazio e só então
     // disparar a primeira consulta. Lista, contador e versão saem de uma
     // consulta só.
-    const estado = await lerEstadoNotificacoes(ator.userId)
+    const estado = await lerEstadoNotificacoes(ator.userId, ator.role)
 
     return (
         <QueryProvider>

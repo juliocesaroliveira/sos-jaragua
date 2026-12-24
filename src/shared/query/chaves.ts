@@ -25,7 +25,7 @@ export const RAIZ_HABILIDADES = raizDe(CACHE_TAGS.habilidadesListagem)
  * `pageSize` faz parte da chave tanto aqui quanto no `'use cache'` do servidor:
  * 5, 10, 20 e 50 são entradas de cache distintas (contrato L-03.2).
  */
-export function chaveUsuarios(params: ParametrosPaginacao) {
+export function chaveUsuarios(params: ParametrosPaginacao & { busca?: string }) {
     return [...RAIZ_USUARIOS, params] as const
 }
 
@@ -33,11 +33,13 @@ export function chaveHabilidades(params: ParametrosPaginacao) {
     return [...RAIZ_HABILIDADES, params] as const
 }
 
-export function chaveVoluntarios(params: ParametrosPaginacao & { status?: string; habilidadeId?: string }) {
+export function chaveVoluntarios(
+    params: ParametrosPaginacao & { status?: string; habilidadeId?: string; busca?: string }
+) {
     return [...RAIZ_VOLUNTARIOS, params] as const
 }
 
-export function chaveEstoque(params: ParametrosPaginacao & { categoria?: string }) {
+export function chaveEstoque(params: ParametrosPaginacao & { categoria?: string; situacao?: string; busca?: string }) {
     return [...RAIZ_ESTOQUE, params] as const
 }
 

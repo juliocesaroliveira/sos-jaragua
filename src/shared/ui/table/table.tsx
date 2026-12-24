@@ -17,6 +17,10 @@ import { TableFooter, type PaginacaoTabela } from './table-footer'
  *
  * Densidade confortável: linha com `h-12` efetiva (`py-3`), cabeçalho em
  * `text-xs uppercase`, hover em `bg-surface-muted`.
+ *
+ * Abaixo de `md` cada linha vira um cartão, com o cabeçalho da coluna ao lado do
+ * valor: rolar para o lado escondia colunas e ações sem indicação. Os `role`
+ * explícitos existem porque `display: block` tira a semântica de tabela.
  */
 /**
  * Nenhuma feature do TanStack é habilitada: ordenação, filtro e paginação são
@@ -100,14 +104,15 @@ export function Table<TData extends RowData>({
                 className={cn('w-full overflow-x-auto', atualizando && 'opacity-60 transition-opacity')}
                 aria-busy={atualizando || undefined}
             >
-                <table className="w-full border-collapse text-left">
+                <table role="table" className="w-full border-collapse text-left max-md:block">
                     <caption className="sr-only">{titulo}</caption>
-                    <thead className="border-b border-border">
+                    <thead role="rowgroup" className="border-b border-border max-md:sr-only">
                         {table.getHeaderGroups().map((grupo) => (
-                            <tr key={grupo.id}>
+                            <tr key={grupo.id} role="row">
                                 {grupo.headers.map((header) => (
                                     <th
                                         key={header.id}
+                                        role="columnheader"
                                         scope="col"
                                         className="px-4 py-3 text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400"
                                     >
@@ -117,7 +122,7 @@ export function Table<TData extends RowData>({
                             </tr>
                         ))}
                     </thead>
-                    <tbody className="divide-y divide-border">
+                    <tbody role="rowgroup" className="divide-y divide-border max-md:block">
                         {table.getRowModel().rows.map((linha) => {
                             const original = linha.original as TData
                             const desabilitada = linhaDesabilitada?.(original) ?? false
@@ -125,6 +130,7 @@ export function Table<TData extends RowData>({
                             return (
                                 <tr
                                     key={linha.id}
+                                    role="row"
                                     tabIndex={onLinhaClick ? (acionavel ? 0 : -1) : undefined}
                                     aria-disabled={onLinhaClick && desabilitada ? true : undefined}
                                     onClick={acionavel ? () => onLinhaClick?.(original) : undefined}
@@ -138,7 +144,7 @@ export function Table<TData extends RowData>({
                                             : undefined
                                     }
                                     className={cn(
-                                        'hover:bg-surface-muted',
+                                        'hover:bg-surface-muted max-md:block max-md:px-4 max-md:py-3',
                                         acionavel && cn('cursor-pointer focus-within:bg-surface-muted', ANEL_FOCO),
                                         desabilitada && 'cursor-not-allowed opacity-60'
                                     )}
@@ -147,11 +153,33 @@ export function Table<TData extends RowData>({
                                 visibilidade de coluna não está habilitada — as
                                 colunas exibidas são decididas por quem monta
                                 `colunas`. */}
-                                    {linha.getAllCells().map((celula) => (
-                                        <td key={celula.id} className="px-4 py-3 text-base text-foreground">
-                                            <table.FlexRender cell={celula} />
-                                        </td>
-                                    ))}
+                                    {linha.getAllCells().map((celula, indice) => {
+                                        const { header } = celula.column.columnDef
+                                        // A primeira coluna identifica o registro: é o título do cartão.
+                                        const rotulo = indice > 0 && typeof header === 'string' ? header : null
+                                        return (
+                                            <td
+                                                key={celula.id}
+                                                role="cell"
+                                                className={cn(
+                                                    'px-4 py-3 text-base text-foreground max-md:flex max-md:items-center max-md:justify-between max-md:gap-4 max-md:px-0 max-md:py-1',
+                                                    indice === 0 && 'max-md:font-semibold'
+                                                )}
+                                            >
+                                                {rotulo && (
+                                                    <span
+                                                        aria-hidden
+                                                        className="shrink-0 text-sm text-neutral-500 md:hidden dark:text-neutral-400"
+                                                    >
+                                                        {rotulo}
+                                                    </span>
+                                                )}
+                                                <div className="min-w-0 max-md:[overflow-wrap:anywhere]">
+                                                    <table.FlexRender cell={celula} />
+                                                </div>
+                                            </td>
+                                        )
+                                    })}
                                 </tr>
                             )
                         })}

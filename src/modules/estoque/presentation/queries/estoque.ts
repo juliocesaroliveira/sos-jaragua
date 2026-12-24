@@ -5,6 +5,8 @@ import { db, ordemAlfabetica } from '@/src/shared/db/postgres'
 import { item, kit, kitReceitaItem, saldoEstoque } from '@/db/schema/estoque'
 import { CACHE_LIFE, CACHE_TAGS } from '@/src/shared/cache'
 import { paginarComClamp, type PaginaDe, type ParametrosPaginacao } from '@/src/shared/paginacao/esquema'
+import { contemTexto } from '@/src/shared/db/postgres/busca'
+import { limiarEstoqueMinimoGlobal } from '@/src/shared/config/limiares-alerta'
 import { escaparLike } from '@/src/shared/busca/escapar-like'
 import { REGISTROS_SISTEMA } from '@/src/shared/kernel/registros-sistema'
 import { paraNumero } from '../../domain/quantidade'
@@ -35,6 +37,9 @@ export type FiltrosEstoque = ParametrosPaginacao & {
     categoria?: CategoriaItem
     /** Só itens com saldo > 0 — a visão útil na tela de saída. */
     somenteComSaldo?: boolean
+    busca?: string
+    /** Só itens que geram alerta de estoque crítico. */
+    situacao?: 'abaixo'
 }
 
 /**
@@ -43,11 +48,27 @@ export type FiltrosEstoque = ParametrosPaginacao & {
  * sustenta o requisito de leitura <300ms do NFR §4.1.
  */
 export async function listarEstoque(filtros: FiltrosEstoque): Promise<PaginaDe<ItemComSaldo>> {
+    // Sem cache com termo digitado: seriam entradas de uso único.
+    return filtros.busca ? paginarEstoque(filtros) : listarEstoqueCacheado(filtros)
+}
+
+async function listarEstoqueCacheado(filtros: FiltrosEstoque): Promise<PaginaDe<ItemComSaldo>> {
     'use cache'
     cacheTag(CACHE_TAGS.estoqueListagem, CACHE_TAGS.estoqueSaldo)
     cacheLife(CACHE_LIFE.curto)
 
+    return paginarEstoque(filtros)
+}
+
+function paginarEstoque(filtros: FiltrosEstoque): Promise<PaginaDe<ItemComSaldo>> {
     return paginarComClamp(filtros, (p) => buscarEstoque({ ...filtros, ...p }))
+}
+
+/** `itensCriticos` (domain/estoque-minimo.ts) em SQL: as duas regras mudam juntas. */
+function abaixoDoMinimo(): SQL {
+    return sql`(not ${item.aguardandoPrimeiraEntrada}
+        and ${item.estoqueMinimo} is distinct from 0
+        and coalesce(${saldoEstoque.quantidadeAtual}, 0) <= coalesce(${item.estoqueMinimo}, ${limiarEstoqueMinimoGlobal()}::numeric))`
 }
 
 /**
@@ -61,7 +82,9 @@ async function buscarEstoque(filtros: FiltrosEstoque): Promise<{ rows: ItemComSa
     const condicoes = [
         naoEhRegistroSistema,
         filtros.categoria ? eq(item.categoria, filtros.categoria) : undefined,
-        filtros.somenteComSaldo ? sql`coalesce(${saldoEstoque.quantidadeAtual}, 0) > 0` : undefined
+        filtros.somenteComSaldo ? sql`coalesce(${saldoEstoque.quantidadeAtual}, 0) > 0` : undefined,
+        filtros.busca ? contemTexto(item.nome, filtros.busca) : undefined,
+        filtros.situacao === 'abaixo' ? abaixoDoMinimo() : undefined
     ].filter(Boolean)
 
     const where = condicoes.length > 0 ? sql.join(condicoes, sql` and `) : undefined
