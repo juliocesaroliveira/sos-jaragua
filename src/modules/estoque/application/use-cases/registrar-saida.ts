@@ -1,7 +1,6 @@
 import { DomainError, ValidacaoError, falha, ok, type Result, type UseCase } from '@/src/shared/kernel'
 import { withAudit } from '@/src/modules/auditoria'
-import { ABREVIACAO_UNIDADE, type TipoSaida } from '../../domain/item'
-import { formatarQuantidade } from '../../domain/quantidade'
+import { comUnidade, type TipoSaida } from '../../domain/item'
 import { consolidarAvulsos, expandirKits, type ComponenteReceita, type ItemConsolidado } from '../../domain/receita-kit'
 import type { Deficit, SaidaRepository } from '../ports/estoque-repository'
 
@@ -114,10 +113,7 @@ export class RegistrarSaidaUseCase implements UseCase<EntradaRegistrarSaida, { s
 export function mensagemDeDeficit(deficits: Deficit[], tipo: TipoSaida): string {
     const complemento = tipo === 'kit' ? ' para montar esta quantidade de kits' : ''
 
-    const linhas = deficits.map(
-        (d) =>
-            `Faltam ${formatarQuantidade(d.faltam)} ${ABREVIACAO_UNIDADE[d.unidadeMedida]} de ${d.nome}${complemento}.`
-    )
+    const linhas = deficits.map((d) => `Faltam ${comUnidade(d.faltam, d.unidadeMedida)} de ${d.nome}${complemento}.`)
 
     // Sem o prefixo "Saída bloqueada" — quem exibe já dá esse contexto (título
     // do alerta / do toast), e repetir só rouba espaço da informação útil.

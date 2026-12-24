@@ -13,13 +13,12 @@ import { Input } from '@/src/shared/ui/input/input'
 import { Select } from '@/src/shared/ui/select/select'
 import { avisar } from '@/src/shared/ui/toast/toast'
 import {
-    ABREVIACAO_UNIDADE,
+    comUnidade,
     CATEGORIAS_ITEM,
     ROTULO_CATEGORIA_ITEM,
     ROTULO_UNIDADE_MEDIDA,
     UNIDADES_MEDIDA
 } from '@/src/modules/estoque/domain/item'
-import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
 import { editarItem } from '@/src/modules/estoque/presentation/actions/estoque'
 import type { ItemComSaldo } from '@/src/modules/estoque/presentation/queries/estoque'
 
@@ -98,8 +97,6 @@ export function EditarItemDialog({ item, onFechar, onSucesso }: EditarItemDialog
             setConfirmando(false)
         }
     }
-
-    const saldo = formatarQuantidade(item.saldo)
 
     return (
         <>
@@ -182,14 +179,9 @@ export function EditarItemDialog({ item, onFechar, onSucesso }: EditarItemDialog
                     <>
                         <p>
                             O saldo de <strong>{item.nome}</strong> passa de{' '}
-                            <strong>
-                                {saldo} {ABREVIACAO_UNIDADE[item.unidadeMedida]}
-                            </strong>{' '}
-                            para{' '}
-                            <strong>
-                                {saldo} {ABREVIACAO_UNIDADE[aConfirmar.unidadeMedida]}
-                            </strong>
-                            : o número não é convertido.
+                            <strong>{comUnidade(item.saldo, item.unidadeMedida)}</strong> para{' '}
+                            <strong>{comUnidade(item.saldo, aConfirmar.unidadeMedida)}</strong>: o número não é
+                            convertido.
                         </p>
                         <p>
                             O mesmo vale para o estoque mínimo, as entradas e saídas já lançadas e as receitas de kit

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { paraCanonico, paraExibicao } from './valor-numerico'
+import { paraCanonico, paraExibicao, pontoDecimalParaVirgula } from './valor-numerico'
 
 describe('paraCanonico', () => {
     it.each([
@@ -12,6 +12,10 @@ describe('paraCanonico', () => {
         ['2,5', 2.5],
         ['0,25', 0.25],
         ['1.500,75', 1500.75],
+        ['2.5', 2.5],
+        ['0.125', 0.125],
+        ['1500.75', 1500.75],
+        ['1.5000', 1.5],
         ['0', 0]
     ])('%j vale %d para Number()', (texto, esperado) => {
         expect(Number(paraCanonico(texto))).toBe(esperado)
@@ -23,6 +27,22 @@ describe('paraCanonico', () => {
 
     it.each(['', '  ', 'abc', '-'])('%j conta como não preenchido', (texto) => {
         expect(paraCanonico(texto)).toBe('')
+    })
+})
+
+describe('pontoDecimalParaVirgula', () => {
+    it.each([
+        ['2.5', '2,5'],
+        ['0.125', '0,125'],
+        ['1.500', '1.500'],
+        ['999.999', '999.999'],
+        ['1.000.000', '1.000.000'],
+        ['1.500,75', '1.500,75'],
+        ['2,5', '2,5'],
+        ['2.', '2.'],
+        ['', '']
+    ])('%j vira %j', (digitado, esperado) => {
+        expect(pontoDecimalParaVirgula(digitado)).toBe(esperado)
     })
 })
 

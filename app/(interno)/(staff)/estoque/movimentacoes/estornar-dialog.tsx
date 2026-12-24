@@ -11,7 +11,7 @@ import {
     ROTULO_TIPO_MOVIMENTO,
     validarMotivoEstorno
 } from '@/src/modules/estoque/domain/estorno'
-import { ABREVIACAO_UNIDADE } from '@/src/modules/estoque/domain/item'
+import { comUnidade } from '@/src/modules/estoque/domain/item'
 import { arredondar, formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
 import { estornarMovimento } from '@/src/modules/estoque/presentation/actions/estoque'
 import type { Movimentacao } from '@/src/modules/estoque/presentation/queries/movimentacoes'
@@ -74,8 +74,7 @@ export function EstornarDialog({
                     <li key={`${i.itemId}-${indice}`} className="flex justify-between gap-4">
                         <span className="min-w-0 break-words">{i.nome}</span>
                         <strong className="shrink-0">
-                            {formatarQuantidade(i.saldo)} → {formatarQuantidade(i.resultante)}{' '}
-                            {ABREVIACAO_UNIDADE[i.unidadeMedida]}
+                            {formatarQuantidade(i.saldo)} → {comUnidade(i.resultante, i.unidadeMedida)}
                         </strong>
                     </li>
                 ))}

@@ -299,7 +299,7 @@ export function EntradaForm({
                                     ref={field.ref}
                                     id="estoqueMinimo"
                                     label={`Estoque mínimo (opcional, em ${ABREVIACAO_UNIDADE[unidadeMedida]})`}
-                                    apoio={apoioEstoqueMinimo(limiarGlobal, ABREVIACAO_UNIDADE[unidadeMedida])}
+                                    apoio={apoioEstoqueMinimo(limiarGlobal, unidadeMedida)}
                                     min={0}
                                     value={field.value ?? ''}
                                     onValueChange={field.onChange}

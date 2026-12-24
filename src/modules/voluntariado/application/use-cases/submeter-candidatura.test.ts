@@ -66,7 +66,8 @@ function montarCenario(existente: PerfilVoluntario | null = null) {
     const definirDataNascimentoSeAusente = vi.fn<DefinirDataNascimento>(async () => {})
 
     const voluntarios = {
-        buscarPorCpf: vi.fn(async () => existente),
+        buscarPorCpf: vi.fn(async (cpf: string) => (existente?.cpf === cpf ? existente : null)),
+        buscarPorUserId: vi.fn(async (id: string) => (existente?.userId === id ? existente : null)),
         buscarPorId: vi.fn(async () => existente),
         salvarCandidatura,
         aprovar: vi.fn(async () => true),
@@ -185,6 +186,19 @@ describe('SubmeterCandidaturaUseCase — regras preservadas', () => {
         expect(salvarCandidatura).not.toHaveBeenCalled()
         // Uma candidatura recusada não pode gravar nada na conta.
         expect(definirDataNascimentoSeAusente).not.toHaveBeenCalled()
+    })
+
+    it('recusa reenvio de quem já foi aprovado mesmo com outro CPF', async () => {
+        const { uow, salvarCandidatura } = montarCenario(perfilSalvo({ status: 'aprovado', cpf: '11144477735' }))
+
+        const resultado = await new SubmeterCandidaturaUseCase(uow).executar({
+            userId: USER_ID,
+            dados: DADOS,
+            dataNascimentoDaConta: null
+        })
+
+        expect(resultado.ok ? null : resultado.erro.codigo).toBe('candidatura_ja_aprovada')
+        expect(salvarCandidatura).not.toHaveBeenCalled()
     })
 
     it('reaproveita a linha existente no reenvio de candidatura rejeitada', async () => {

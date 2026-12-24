@@ -1,4 +1,4 @@
-import { ABREVIACAO_UNIDADE, formatarQuantidade, type UnidadeMedida } from '@/src/modules/estoque/domain'
+import { comUnidade, type UnidadeMedida } from '@/src/modules/estoque/domain'
 
 /**
  * Texto do alerta `estoque_critico` (BRD §6: "O item [Nome] atingiu o estoque
@@ -32,7 +32,7 @@ export function mensagemEstoqueCritico(criticos: ItemCritico[]): AlertaEstoqueCr
 
     const nomes = criticos
         .slice(0, MAXIMO_DE_NOMES)
-        .map((i) => `${i.nome} (mín. ${formatarQuantidade(i.limiar)} ${ABREVIACAO_UNIDADE[i.unidadeMedida]})`)
+        .map((i) => `${i.nome} (mín. ${comUnidade(i.limiar, i.unidadeMedida)})`)
     const resto = criticos.length - nomes.length
     const lista = `${nomes.join(', ')}${resto > 0 ? ` e mais ${resto} ${resto === 1 ? 'item' : 'itens'}` : ''}`
     // Concordância: um único item "atingiu", vários "atingiram".

@@ -17,9 +17,9 @@ import { Lookup } from '@/src/shared/ui/lookup/lookup'
 import { NumberInput } from '@/src/shared/ui/number-input/number-input'
 import { RadioGroup } from '@/src/shared/ui/radio-group/radio-group'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
+import { plural } from '@/src/shared/texto/plural'
 import { avisar } from '@/src/shared/ui/toast/toast'
-import { ABREVIACAO_UNIDADE, type TipoSaida } from '@/src/modules/estoque/domain/item'
-import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
+import { comUnidade, type TipoSaida } from '@/src/modules/estoque/domain/item'
 import { linhasAcimaDoSaldo } from '@/src/modules/estoque/domain/saldo-saida'
 import type { ItemComSaldo } from '@/src/modules/estoque/presentation/queries/estoque'
 import { registrarSaida } from '@/src/modules/estoque/presentation/actions/estoque'
@@ -72,10 +72,10 @@ const CAMPOS = Object.keys(esquemaBase.shape)
 type DadosFormulario = z.infer<typeof esquemaBase>
 
 /** O que a tela sabe do item ou kit escolhido em cada linha. */
-type Escolha = { descricao: string; item: ItemComSaldo | null }
+type Escolha = { descricao: string; item: ItemComSaldo | null; kitsPossiveis?: number }
 
 function saldoDe(item: ItemComSaldo): string {
-    return `${formatarQuantidade(item.saldo)} ${ABREVIACAO_UNIDADE[item.unidadeMedida]}`
+    return comUnidade(item.saldo, item.unidadeMedida)
 }
 
 const LINHA_VAZIA = { refId: '', quantidade: '' }
@@ -271,9 +271,13 @@ export function SaidaForm() {
                                             const aoSelecionar = (
                                                 id: string | null,
                                                 descricao: string,
-                                                item: ItemComSaldo | null = null
+                                                item: ItemComSaldo | null = null,
+                                                kitsPossiveis?: number
                                             ) => {
-                                                setEscolhas((atual) => ({ ...atual, [campo.id]: { descricao, item } }))
+                                                setEscolhas((atual) => ({
+                                                    ...atual,
+                                                    [campo.id]: { descricao, item, kitsPossiveis }
+                                                }))
                                                 if (item) itensRef.current.set(item.id, item)
                                                 field.onChange(id ?? '')
                                             }
@@ -296,9 +300,18 @@ export function SaidaForm() {
                                                     key={`kit-${campo.id}`}
                                                     {...comum}
                                                     label="Kit"
+                                                    // Só informa: quem recusa é o servidor, que
+                                                    // diz qual componente falta e quanto.
+                                                    apoio={
+                                                        escolha?.kitsPossiveis === undefined
+                                                            ? undefined
+                                                            : `O saldo atual dá para ${plural(escolha.kitsPossiveis, 'kit', 'kits')}.`
+                                                    }
                                                     fonte={fonteKits}
                                                     motivoIndisponivel={semReceita}
-                                                    onSelecionar={(k) => aoSelecionar(k?.id ?? null, k?.nome ?? '')}
+                                                    onSelecionar={(k) =>
+                                                        aoSelecionar(k?.id ?? null, k?.nome ?? '', null, k?.possiveis)
+                                                    }
                                                 />
                                             )
                                         }}
@@ -408,17 +421,13 @@ export function SaidaForm() {
                         <ul className="flex flex-col gap-1">
                             {pendente.linhas.map((linha, indice) => {
                                 const escolha = escolhas[fields[indice]?.id ?? '']
-                                const unidade = escolha?.item
-                                    ? ABREVIACAO_UNIDADE[escolha.item.unidadeMedida]
-                                    : Number(linha.quantidade) === 1
-                                      ? 'kit'
-                                      : 'kits'
+                                const quantidade = escolha?.item
+                                    ? comUnidade(linha.quantidade, escolha.item.unidadeMedida)
+                                    : plural(Number(linha.quantidade), 'kit', 'kits')
                                 return (
                                     <li key={fields[indice]?.id ?? indice} className="flex justify-between gap-4">
                                         <span className="min-w-0 break-words">{escolha?.descricao}</span>
-                                        <strong className="shrink-0">
-                                            {formatarQuantidade(linha.quantidade)} {unidade}
-                                        </strong>
+                                        <strong className="shrink-0">{quantidade}</strong>
                                     </li>
                                 )
                             })}

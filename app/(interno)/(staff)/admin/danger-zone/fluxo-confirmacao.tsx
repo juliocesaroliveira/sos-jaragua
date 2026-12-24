@@ -9,6 +9,7 @@ import { Dialog } from '@/src/shared/ui/dialog/dialog'
 import { Input } from '@/src/shared/ui/input/input'
 import { SkeletonLista } from '@/src/shared/ui/skeleton/skeleton'
 import { avisar } from '@/src/shared/ui/toast/toast'
+import { plural } from '@/src/shared/texto/plural'
 import { cn } from '@/src/shared/ui/cn'
 import { signOut } from '@/src/shared/auth/client'
 import {
@@ -129,7 +130,7 @@ export function FluxoConfirmacao({ pedidoInicial, rotuloTabela, onFechar, onConc
     const titulo =
         pedidoInicial.acao === 'resetar_tabela'
             ? `Resetar ${rotuloTabela}`
-            : `Excluir ${pedidoInicial.chaves?.length ?? 0} registro(s) de ${rotuloTabela}`
+            : `Excluir ${plural(pedidoInicial.chaves?.length ?? 0, 'registro', 'registros')} de ${rotuloTabela}`
 
     const confere = previa !== null && digitado === previa.textoConfirmacao
 
@@ -188,7 +189,7 @@ export function FluxoConfirmacao({ pedidoInicial, rotuloTabela, onFechar, onConc
                     <div className="flex flex-col gap-3">
                         <p className="text-sm text-foreground">
                             Você está em <strong>{ROTULO_AMBIENTE[previa.ambiente]}</strong>. Esta ação vai apagar{' '}
-                            <strong>{numero.format(previa.totalApagar)}</strong> registro(s)
+                            <strong>{plural(previa.totalApagar, 'registro', 'registros')}</strong>
                             {previa.totalAlterar > 0 && (
                                 <>
                                     {' '}
@@ -284,7 +285,7 @@ function PassoResumo({ previa, rotuloTabela }: { previa: Previa; rotuloTabela: s
                     {previa.pedido.acao === 'resetar_tabela' ? 'Resetar a tabela' : 'Excluir registros selecionados de'}
                 </strong>{' '}
                 {rotuloTabela} (<code>{previa.pedido.tabela}</code>):{' '}
-                <strong>{numero.format(raiz?.apagar ?? 0)}</strong> registro(s) serão apagados.
+                <strong>{plural(raiz?.apagar ?? 0, 'registro', 'registros')}</strong> a apagar.
             </p>
             {previa.alertas.map((a) => (
                 <Alert key={a} tom="warning" titulo="Efeito no acesso das pessoas">
@@ -323,7 +324,7 @@ function PassoModo({ previa, onEscolher }: { previa: Previa; onEscolher: (m: Mod
                     </span>
                     {opcoes && (
                         <span className="text-sm font-medium tabular-nums">
-                            {numero.format(opcoes.cascata.apagar)} registro(s) apagados
+                            {plural(opcoes.cascata.apagar, 'registro apagado', 'registros apagados')}
                         </span>
                     )}
                 </button>
@@ -388,13 +389,15 @@ function PassoImpacto({ previa }: { previa: Previa }) {
                                     <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">
                                         {amostra.get(n.tabela)!.itens.join('; ')}
                                         {amostra.get(n.tabela)!.restante > 0 &&
-                                            ` e mais ${numero.format(amostra.get(n.tabela)!.restante)} registro(s)`}
+                                            ` e mais ${plural(amostra.get(n.tabela)!.restante, 'registro', 'registros')}`}
                                     </p>
                                 )}
                             </li>
                         ))}
                 </ul>
-                <p className="font-medium">Total: {numero.format(previa.totalApagar)} registro(s) apagados.</p>
+                <p className="font-medium">
+                    Total: {plural(previa.totalApagar, 'registro apagado', 'registros apagados')}.
+                </p>
             </section>
 
             {previa.inseparaveis.length > 0 && (
@@ -413,7 +416,7 @@ function PassoImpacto({ previa }: { previa: Previa }) {
                     <ul className="list-disc pl-5">
                         {previa.redirecionamentos.map((r) => (
                             <li key={r.vinculo}>
-                                <code>{r.vinculo}</code>: {numero.format(r.quantidade)} registro(s) →{' '}
+                                <code>{r.vinculo}</code>: {plural(r.quantidade, 'registro', 'registros')} →{' '}
                                 <strong>{r.valorPadrao}</strong>
                             </li>
                         ))}
@@ -472,9 +475,13 @@ function PassoResultado({ resultado }: { resultado: ResultadoExecucao }) {
                     <li key={tabela} className="flex justify-between gap-2">
                         <code>{tabela}</code>
                         <span className="tabular-nums">
-                            {numero.format(c.apagar)} apagado(s)
+                            {plural(c.apagar, 'apagado', 'apagados')}
                             {Object.values(c.redirecionar).reduce((a, n) => a + n, 0) > 0 &&
-                                ` · ${numero.format(Object.values(c.redirecionar).reduce((a, n) => a + n, 0))} alterado(s)`}
+                                ` · ${plural(
+                                    Object.values(c.redirecionar).reduce((a, n) => a + n, 0),
+                                    'alterado',
+                                    'alterados'
+                                )}`}
                         </span>
                     </li>
                 ))}

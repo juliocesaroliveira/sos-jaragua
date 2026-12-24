@@ -1,3 +1,5 @@
+import { formatarQuantidade, paraNumero } from './quantidade'
+
 /**
  * Vocabulário fechado do módulo de Estoque (BRD §4.1). São listas do negócio,
  * não configuráveis — por isso enums de banco, e não tabelas lookup.
@@ -43,14 +45,23 @@ export const ROTULO_UNIDADE_MEDIDA: Record<UnidadeMedida, string> = {
     caixa: 'Caixa'
 }
 
-/** Forma curta, usada junto do número ("12 kg", "3 fardos"). */
+/** Forma curta sem número ao lado ("em fardos"). Com número, use `comUnidade`. */
 export const ABREVIACAO_UNIDADE: Record<UnidadeMedida, string> = {
     unidade: 'un',
     kg: 'kg',
     litro: 'L',
-    fardo: 'fardo(s)',
-    caixa: 'caixa(s)'
+    fardo: 'fardos',
+    caixa: 'caixas'
 }
+
+/** Quantidade com a unidade no número certo: "1 fardo", "3 fardos", "2,5 kg". */
+export function comUnidade(quantidade: string | number, unidade: UnidadeMedida): string {
+    const numero = paraNumero(quantidade)
+    const rotulo = numero === 1 ? ROTULO_UNICO[unidade] : ABREVIACAO_UNIDADE[unidade]
+    return `${formatarQuantidade(numero)} ${rotulo}`
+}
+
+const ROTULO_UNICO: Record<UnidadeMedida, string> = { ...ABREVIACAO_UNIDADE, fardo: 'fardo', caixa: 'caixa' }
 
 export const ROTULO_CONDICAO_ITEM: Record<CondicaoItem, string> = {
     novo: 'Novo',

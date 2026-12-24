@@ -208,6 +208,8 @@ export type KitLookup = {
     ativo: boolean
     /** `0` ⇒ kit sem receita — não selecionável na saída (FR-023). */
     totalComponentes: number
+    /** Quantos kits inteiros o saldo atual monta; `0` sem receita. */
+    possiveis: number
 }
 
 const COLUNAS_KIT_LOOKUP = {
@@ -215,7 +217,9 @@ const COLUNAS_KIT_LOOKUP = {
     nome: kit.nome,
     ativo: kit.ativo,
     // `count` da coluna do lado direito do left join: kit sem receita conta 0.
-    totalComponentes: count(kitReceitaItem.itemId)
+    totalComponentes: count(kitReceitaItem.itemId),
+    // `kitsPossiveis` (domain/receita-kit.ts) em SQL: as duas regras mudam juntas.
+    possiveis: sql<number>`coalesce(min(greatest(floor(coalesce(${saldoEstoque.quantidadeAtual}, 0) / nullif(${kitReceitaItem.quantidade}, 0)), 0)), 0)::int`
 }
 
 /** Só kits ativos: é o que a saída e a destinação da entrada aceitam. */
@@ -230,6 +234,7 @@ export async function sugerirKits(termo: string): Promise<KitLookup[]> {
         .select(COLUNAS_KIT_LOOKUP)
         .from(kit)
         .leftJoin(kitReceitaItem, eq(kitReceitaItem.kitId, kit.id))
+        .leftJoin(saldoEstoque, eq(saldoEstoque.itemId, kitReceitaItem.itemId))
         .where(condicaoKit(termo))
         .groupBy(kit.id)
         .orderBy(...ordemPorSemelhanca(kit.nome, termo))
@@ -245,6 +250,7 @@ export async function listarKitsLookup(filtros: FiltrosLookup): Promise<PaginaDe
                 .select(COLUNAS_KIT_LOOKUP)
                 .from(kit)
                 .leftJoin(kitReceitaItem, eq(kitReceitaItem.kitId, kit.id))
+                .leftJoin(saldoEstoque, eq(saldoEstoque.itemId, kitReceitaItem.itemId))
                 .where(where)
                 .groupBy(kit.id)
                 .orderBy(...ordemPorSemelhanca(kit.nome, filtros.termo))

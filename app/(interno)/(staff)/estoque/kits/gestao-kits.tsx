@@ -24,6 +24,7 @@ import { plural } from '@/src/shared/texto/plural'
 import { avisar } from '@/src/shared/ui/toast/toast'
 import {
     ABREVIACAO_UNIDADE,
+    comUnidade,
     CATEGORIAS_ITEM,
     ROTULO_CATEGORIA_ITEM,
     ROTULO_UNIDADE_MEDIDA,
@@ -31,7 +32,7 @@ import {
     type CategoriaItem,
     type UnidadeMedida
 } from '@/src/modules/estoque/domain/item'
-import { formatarQuantidade, kitsPossiveis, normalizarNomeItem } from '@/src/modules/estoque/domain'
+import { kitsPossiveis, normalizarNomeItem } from '@/src/modules/estoque/domain'
 import type { KitComReceita } from '@/src/modules/estoque/presentation/queries/estoque'
 import { salvarKit } from '@/src/modules/estoque/presentation/actions/estoque'
 import { fonteItens } from '@/src/modules/estoque/presentation/lookups/fontes'
@@ -327,8 +328,7 @@ export function GestaoKits({ kits, limiarGlobal }: { kits: KitComReceita[]; limi
                                                 >
                                                     <span className="truncate">{c.nome}</span>
                                                     <span className="shrink-0 text-neutral-500">
-                                                        {formatarQuantidade(c.quantidadePorKit)}{' '}
-                                                        {ABREVIACAO_UNIDADE[c.unidadeMedida]} / kit
+                                                        {comUnidade(c.quantidadePorKit, c.unidadeMedida)} / kit
                                                     </span>
                                                 </li>
                                             ))}
@@ -573,18 +573,14 @@ export function GestaoKits({ kits, limiarGlobal }: { kits: KitComReceita[]; limi
                                                         control={control}
                                                         name={`componentes.${indice}.estoqueMinimo`}
                                                         render={({ field }) => {
-                                                            const unidade = linha.unidadeMedida
-                                                                ? ABREVIACAO_UNIDADE[
-                                                                      linha.unidadeMedida as UnidadeMedida
-                                                                  ]
-                                                                : ''
+                                                            const unidade = linha.unidadeMedida as UnidadeMedida | ''
                                                             return (
                                                                 <NumberInput
                                                                     ref={field.ref}
                                                                     id={`minimo-${idBase}-${indice}`}
                                                                     label={
                                                                         unidade
-                                                                            ? `Estoque mínimo (opcional, em ${unidade})`
+                                                                            ? `Estoque mínimo (opcional, em ${ABREVIACAO_UNIDADE[unidade]})`
                                                                             : 'Estoque mínimo (opcional)'
                                                                     }
                                                                     apoio={

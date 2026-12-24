@@ -14,13 +14,12 @@ import { Table, type ColunaTabela } from '@/src/shared/ui/table/table'
 import { Tooltip } from '@/src/shared/ui/tooltip/tooltip'
 import { RAIZ_ESTOQUE, RAIZ_LOOKUP, chaveEstoque, useListagemPaginada } from '@/src/shared/query'
 import {
-    ABREVIACAO_UNIDADE,
+    comUnidade,
     CATEGORIAS_ITEM,
     ROTULO_CATEGORIA_ITEM,
     type CategoriaItem
 } from '@/src/modules/estoque/domain/item'
 import { limiarDoItem } from '@/src/modules/estoque/domain/estoque-minimo'
-import { formatarQuantidade } from '@/src/modules/estoque/domain/quantidade'
 import { listarEstoqueAction } from '@/src/modules/estoque/presentation/actions/listagens'
 import type { ItemComSaldo } from '@/src/modules/estoque/presentation/queries/estoque'
 import { EditarItemDialog } from './editar-item-dialog'
@@ -77,7 +76,7 @@ export function TabelaEstoque({
                     return (
                         <span className="inline-flex flex-wrap items-center gap-2">
                             <span className={saldo <= 0 ? 'text-danger-700 dark:text-danger-400' : 'text-foreground'}>
-                                {formatarQuantidade(saldo)} {ABREVIACAO_UNIDADE[unidadeMedida]}
+                                {comUnidade(saldo, unidadeMedida)}
                             </span>
                             {/* Texto, e não só cor (DESIGN_SYSTEM §1.6). */}
                             {abaixoDoMinimo && (
@@ -95,18 +94,17 @@ export function TabelaEstoque({
                 header: 'Mínimo',
                 cell: ({ row }) => {
                     const { estoqueMinimo, unidadeMedida } = row.original
-                    const unidade = ABREVIACAO_UNIDADE[unidadeMedida]
                     if (estoqueMinimo === null) {
                         return (
                             <span className="text-neutral-500 dark:text-neutral-400">
-                                Padrão ({formatarQuantidade(limiarGlobal)} {unidade})
+                                Padrão ({comUnidade(limiarGlobal, unidadeMedida)})
                             </span>
                         )
                     }
                     if (estoqueMinimo === 0) {
                         return <span className="text-neutral-500 dark:text-neutral-400">Sem alerta</span>
                     }
-                    return `${formatarQuantidade(estoqueMinimo)} ${unidade}`
+                    return comUnidade(estoqueMinimo, unidadeMedida)
                 }
             },
             {
