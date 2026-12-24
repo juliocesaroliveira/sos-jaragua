@@ -4,6 +4,7 @@ import { revalidateTag, updateTag } from 'next/cache'
 import { z } from '@/src/shared/validacao/zod-ptbr'
 import { CACHE_TAGS, PERFIL_REVALIDACAO, tagAtividade } from '@/src/shared/cache'
 import { erroAction, serializar, type ResultadoAction } from '@/src/shared/kernel'
+import { instanteDeBrasilia } from '@/src/shared/fuso'
 import type { Role } from '@/src/shared/auth/roles'
 import { comAtorDaSessao, obterSessao } from '@/src/shared/auth/sessao'
 import { notificacaoService } from '@/src/modules/notificacoes/infrastructure'
@@ -42,7 +43,7 @@ const esquemaCriar = z.object({
     titulo: z.string().min(1),
     categoriaId: z.uuid(),
     local: z.string().min(1),
-    /** Início do primeiro turno, em horário local (`YYYY-MM-DDTHH:mm`). */
+    /** Início do primeiro turno, em horário de Brasília (`YYYY-MM-DDTHH:mm`). */
     primeiroTurnoInicio: z.string().min(1),
     quantidadeTurnos: z.number().int().min(1).max(12),
     vagasPorTurno: z.number().int().min(1).max(999)
@@ -58,8 +59,8 @@ export async function criarAtividade(entrada: EntradaCriarAtividade): Promise<Re
     const parse = esquemaCriar.safeParse(entrada)
     if (!parse.success) return erroAction('validacao', 'Revise os campos do formulário.')
 
-    const inicio = new Date(parse.data.primeiroTurnoInicio)
-    if (Number.isNaN(inicio.getTime())) {
+    const inicio = instanteDeBrasilia(parse.data.primeiroTurnoInicio)
+    if (!inicio) {
         return erroAction('validacao', 'Data e hora de início inválidas.')
     }
 

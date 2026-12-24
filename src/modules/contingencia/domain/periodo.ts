@@ -1,18 +1,17 @@
+import { FUSO_BRASILIA, instanteDeBrasilia } from '@/src/shared/fuso'
+
 /**
  * Período dos relatórios em horário de Brasília (specs/023-central-relatorios,
  * research D6).
  *
  * A pessoa escolhe **datas civis** (`AAAA-MM-DD`, inclusivas) — "de 01/10 a
  * 05/10". O banco guarda **instantes** (`timestamptz`) e o Mongo também. A
- * conversão entre os dois mora aqui, num lugar só e testável, porque errar o
- * fuso não dá erro nenhum: só move silenciosamente os registros das 21h às 24h
- * para o dia seguinte.
- *
- * O deslocamento do fuso vem do `Intl`, não de uma constante `-03:00`: se o
- * horário de verão voltar, o cálculo continua certo sem mudança de código.
+ * conversão entre os dois usa `src/shared/fuso`, porque errar o fuso não dá erro
+ * nenhum: só move silenciosamente os registros das 21h às 24h para o dia
+ * seguinte.
  */
 
-export const FUSO_RELATORIOS = 'America/Sao_Paulo'
+export const FUSO_RELATORIOS = FUSO_BRASILIA
 
 /** Datas civis inclusivas, `AAAA-MM-DD`. */
 export type Periodo = { de: string; ate: string }
@@ -38,8 +37,6 @@ const DATA_ISO = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /** `sv-SE` formata como `AAAA-MM-DD`, que é exatamente a data civil ISO. */
 const DATA_CIVIL_SP = new Intl.DateTimeFormat('sv-SE', { timeZone: FUSO_RELATORIOS })
-
-const DESLOCAMENTO_SP = new Intl.DateTimeFormat('en-US', { timeZone: FUSO_RELATORIOS, timeZoneName: 'longOffset' })
 
 export function hojeEmSaoPaulo(agora: Date = new Date()): string {
     return DATA_CIVIL_SP.format(agora)
@@ -120,21 +117,9 @@ function partes(data: string): [number, number, number] {
     return [ano, mes, dia]
 }
 
-/** Minutos a somar ao UTC para obter a hora de Brasília naquele instante (ex.: -180). */
-function deslocamentoMinutos(instante: Date): number {
-    const nome = DESLOCAMENTO_SP.formatToParts(instante).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT'
-    const casou = /GMT([+-])(\d{2}):(\d{2})/.exec(nome)
-    if (!casou) return 0
-    const minutos = Number(casou[2]) * 60 + Number(casou[3])
-    return casou[1] === '-' ? -minutos : minutos
-}
-
 /** Instante UTC da meia-noite de Brasília em `data`. */
 function inicioDoDia(data: string): Date {
-    const [ano, mes, dia] = partes(data)
-    const meiaNoiteUtc = Date.UTC(ano, mes - 1, dia)
-    const palpite = new Date(meiaNoiteUtc - deslocamentoMinutos(new Date(meiaNoiteUtc)) * 60_000)
-    // Segunda passada: se o palpite caiu do outro lado de uma troca de horário,
-    // o deslocamento certo é o do próprio palpite.
-    return new Date(meiaNoiteUtc - deslocamentoMinutos(palpite) * 60_000)
+    const instante = instanteDeBrasilia(`${data}T00:00`)
+    if (!instante) throw new RangeError(`Data civil inválida: "${data}"`)
+    return instante
 }

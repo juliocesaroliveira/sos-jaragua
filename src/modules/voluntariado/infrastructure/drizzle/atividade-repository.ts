@@ -1,5 +1,6 @@
 import { and, count, eq, gt, lt, ne, sql } from 'drizzle-orm'
 import { db, type Transacao } from '@/src/shared/db/postgres'
+import { REGISTROS_SISTEMA } from '@/src/shared/kernel'
 import { user } from '@/db/schema/identidade'
 import { alocacao, atividade, turno, voluntarioPerfil } from '@/db/schema/voluntariado'
 import { validarInscricao } from '../../domain/inscricao'
@@ -11,6 +12,13 @@ import type {
     ResultadoInscricao,
     Turno
 } from '../../application/ports/atividade-repository'
+
+/**
+ * Predicado de `alocacao_turno_participante_idx`, que é parcial. Sem repeti-lo
+ * no `ON CONFLICT`, o Postgres não encontra o índice e recusa o comando (42P10).
+ * Vai como literal porque um parâmetro não casa com o predicado do índice.
+ */
+const PREDICADO_INDICE_PARTICIPANTE = sql`${alocacao.participanteUserId} <> ${sql.raw(`'${REGISTROS_SISTEMA.usuario}'`)}`
 
 const COLUNAS_ATIVIDADE = {
     id: atividade.id,
@@ -256,6 +264,7 @@ function upsertAlocacao(
         .values({ turnoId, participanteUserId, voluntarioPerfilId, alocadoPor, origem, status: 'confirmado' })
         .onConflictDoUpdate({
             target: [alocacao.turnoId, alocacao.participanteUserId],
+            targetWhere: PREDICADO_INDICE_PARTICIPANTE,
             set: { status: 'confirmado', alocadoPor, origem, voluntarioPerfilId, lembreteEnviadoEm: null },
             setWhere: eq(alocacao.status, 'cancelado')
         })
