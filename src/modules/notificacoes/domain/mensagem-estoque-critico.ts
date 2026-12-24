@@ -10,6 +10,7 @@ import { ABREVIACAO_UNIDADE, formatarQuantidade, type UnidadeMedida } from '@/sr
  * apenas funções puras de formatação, sem tabela nem repositório.
  */
 export type ItemCritico = {
+    id: string
     nome: string
     saldo: number
     /** Limiar efetivo do item: o mínimo próprio ou o padrão global. */
@@ -20,7 +21,7 @@ export type ItemCritico = {
 export type AlertaEstoqueCritico = {
     titulo: string
     mensagem: string
-    contexto: { itens: { nome: string; saldo: number; limiar: number }[] }
+    contexto: { itens: { id: string; nome: string; saldo: number; limiar: number }[] }
 }
 
 /** Mais que isso vira "e mais N itens": o sino mostra a mensagem inteira. */
@@ -41,6 +42,6 @@ export function mensagemEstoqueCritico(criticos: ItemCritico[]): AlertaEstoqueCr
         titulo: 'Estoque crítico',
         mensagem: `${lista} ${verbo} o estoque mínimo de segurança.`,
         // Todos os itens, não só os exibidos: o contexto é o registro completo.
-        contexto: { itens: criticos.map(({ nome, saldo, limiar }) => ({ nome, saldo, limiar })) }
+        contexto: { itens: criticos.map(({ id, nome, saldo, limiar }) => ({ id, nome, saldo, limiar })) }
     }
 }

@@ -4,7 +4,7 @@ Data: 2026-12-24 · Código analisado: `295b003` · Site: https://sos-jaragua.ve
 
 Este documento lista o que foi encontrado em `295b003`, para você escolher o que corrigir.
 
-**Situação:** B-01, B-02 e a validação do destino em B-07 foram corrigidos no PR #20. B-03, B-05, B-08, B-13, B-16, B-18, e a contagem na convocação (F-04) foram corrigidos no PR #21. As confirmações de F-01, B-06, B-19 e, em F-03, o padrão "Outros" e o saldo na saída avulsa foram corrigidos no PR #22; o estorno (lote 7) continua aberto. B-04 e, em F-02 e F-03, o reenvio preenchido, as máscaras, o link para "Minhas atividades" e a edição de atividade e de item foram corrigidos na branch `feat/cadastro-vivo`; preencher o bairro pelo CEP continua aberto, porque depende de um serviço externo. As descrições abaixo mostram o estado anterior. Os demais itens de B-07 (mensagens do login e "Esqueci minha senha") continuam abertos.
+**Situação:** B-01, B-02 e a validação do destino em B-07 foram corrigidos no PR #20. B-03, B-05, B-08, B-13, B-16, B-18, e a contagem na convocação (F-04) foram corrigidos no PR #21. As confirmações de F-01, B-06, B-19 e, em F-03, o padrão "Outros" e o saldo na saída avulsa foram corrigidos no PR #22; o estorno (lote 7) continua aberto. B-04 e, em F-02 e F-03, o reenvio preenchido, as máscaras, o link para "Minhas atividades" e a edição de atividade e de item foram corrigidos no PR #23; preencher o bairro pelo CEP continua aberto, porque depende de um serviço externo. B-09, B-14, B-15 e, em B-10, o aviso a quem entra depois do último lembrete foram corrigidos na branch `fix/alertas-painel`; mais de um envio de lembrete por dia continua dependendo do plano da Vercel. As descrições abaixo mostram o estado anterior. Os demais itens de B-07 (mensagens do login e "Esqueci minha senha") continuam abertos.
 
 ## Como ler
 
@@ -249,6 +249,6 @@ B-11, B-12, B-17 e B-20 são pequenos e cabem em qualquer lote.
 
 1. **Rejeição:** o candidato recebe o motivo escrito pela equipe ou um texto padrão?
 2. **Reabertura:** quem estava escalado volta confirmado ou precisa confirmar de novo?
-3. **Desabrigados:** criar esse número em `/crise` ou renomear a métrica para "pessoa afetada"?
-4. **Total de kits:** manter a soma geral ou mostrar somente por tipo de kit?
+3. **Desabrigados:** criar esse número em `/crise` ou renomear a métrica para "pessoa afetada"? _Decidido: criar o número._
+4. **Total de kits:** manter a soma geral ou mostrar somente por tipo de kit? _Decidido: somente por tipo de kit._
 5. **Dados de teste:** há atividades "[TESTE]" em produção. Podem ser removidas? (`PENDENCIAS.md` §1)

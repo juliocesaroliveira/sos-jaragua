@@ -628,9 +628,13 @@ condicional que possa ser esquecido em um novo relatório).
 
 - **Kits Necessários (Demanda)** = `crise_variaveis.totalFamiliasAfetadas` ×
   `metrica_kit.proporcao` (para kits com `baseDemanda = 'por_familia'`), ou
-  `totalPessoasAfetadas` × proporção (para `'por_pessoa_desabrigada'`).
+  `totalPessoasDesabrigadas` × proporção (para `'por_pessoa_desabrigada'`). Enquanto o número de
+  desabrigados não é informado (`null`), usa `totalPessoasAfetadas` e o painel avisa.
 - **Kits Possíveis (Capacidade)** = para cada kit, `min` sobre todos os seus componentes de
   `floor(saldo_estoque[componente].quantidadeAtual / kit_receita_item.quantidade)`.
+- **Sem total entre kits**: a sobra de um tipo não cobre a falta de outro, e itens em comum contariam
+  duas vezes. O topo do painel mostra quantos tipos estão em falta e o pior deles; os itens
+  disputados por mais de um kit são listados na projeção.
 - Recalculado (via invalidação de `cacheTag('dashboard:kits')`) a cada entrada, saída,
   descarte, alteração de receita de kit ou atualização de `crise_variaveis`/`metrica_kit`.
 
@@ -684,19 +688,21 @@ condicional que possa ser esquecido em um novo relatório).
   `Authorization: Bearer $CRON_SECRET`) busca `alocacao` join `turno` com `turno.inicio`
   entre 0 e 26 horas no futuro (folga acima de 24h para tolerar atraso do cron) e
   `alocacao.lembreteEnviadoEm IS NULL`, dispara a notificação e marca
-  `lembreteEnviadoEm = now()` (evita duplicidade entre execuções).
+  `lembreteEnviadoEm = now()` (evita duplicidade entre execuções). Quem é escalado para um turno que
+  começa antes do próximo envio lê isso na confirmação (`voluntariado/domain/lembrete.ts`).
 - **Broadcast de Urgência**: uma única Server Action em lote, disparada pelo Coordenador
   para todos os voluntários (ou um subconjunto filtrado). Risco documentado: sem infra de
   fila, uma lista muito grande de destinatários pode se aproximar do limite de duração de
   função da Vercel — mitigar processando em chunks dentro da mesma invocação e, se
   necessário no futuro, migrar para um endpoint de fan-out; fora de escopo para o MVP.
-- **Alertas para Coordenadores** (`cadastros_acumulados`, `estoque_critico`,
+- **Alertas da gestão** (`cadastros_acumulados`, `estoque_critico`,
   `deficit_atendimento`): avaliados **depois das escritas que podem disparar a condição**,
   via `after()` (`src/modules/notificacoes/presentation/alertas.ts`) — saída/descarte →
   estoque crítico e déficit; receita de kit, variáveis da crise e métricas → déficit;
   candidatura submetida → cadastros acumulados. O cron diário (`/api/cron/lembrete-turno`)
-  reavalia os três como rede de segurança. Idempotente, uma notificação por "condição
-  ativa" a cada 12h. Antes eram checados a cada render do painel e da fila, o que custava
+  reavalia os três como rede de segurança. Vão para coordenadores e administradores; o déficit
+  também para a Defesa Civil. Idempotente, uma notificação por "condição ativa" a cada 12h: a
+  condição é **cada item** (estoque crítico) e **cada kit** (déficit), então um alerta não cala outro. Antes eram checados a cada render do painel e da fila, o que custava
   várias consultas (e às vezes INSERTs) por página aberta mesmo sem nada ter mudado.
 
 ---

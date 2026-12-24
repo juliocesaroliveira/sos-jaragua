@@ -18,6 +18,12 @@ export const criseVariaveis = pgTable(
         id: uuid().primaryKey().defaultRandom(),
         totalFamiliasAfetadas: integer().notNull(),
         totalPessoasAfetadas: integer().notNull(),
+        /**
+         * Quem precisou sair de casa: base da demanda `por_pessoa_desabrigada`.
+         * Nulo = não informado (inclusive nas linhas anteriores à coluna), que é
+         * diferente de zero desabrigados.
+         */
+        totalPessoasDesabrigadas: integer(),
         atualizadoPor: text()
             .notNull()
             .references(() => user.id),

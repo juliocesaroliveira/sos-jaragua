@@ -1,10 +1,10 @@
 import Link from 'next/link'
-import { Boxes, PackageCheck, TriangleAlert, Users } from 'lucide-react'
+import { Boxes, House, TriangleAlert, Users } from 'lucide-react'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Badge } from '@/src/shared/ui/badge/badge'
 import { Progress } from '@/src/shared/ui/progress/progress'
 import { StatCard } from '@/src/shared/ui/stat-card/stat-card'
-import type { Projecao } from '@/src/modules/logistica/application/use-cases/projetar-demanda'
+import { comDemanda, type Projecao } from '@/src/modules/logistica/application/use-cases/projetar-demanda'
 import { ROTULO_BASE_DEMANDA } from '@/src/modules/logistica/domain/projecao'
 
 /**
@@ -20,11 +20,12 @@ import { ROTULO_BASE_DEMANDA } from '@/src/modules/logistica/domain/projecao'
  * coordenador veria atalhos para uma tela que lhe devolveria `/sem-permissao`.
  */
 export function PainelCrise({ projecao, podeEditarCrise }: { projecao: Projecao; podeEditarCrise: boolean }) {
-    const { crise, criseAtualizadaEm, kits, totalNecessarios, totalPossiveis, percentualGeral, kitsEmDeficit } =
-        projecao
+    const { crise, criseAtualizadaEm, kits, kitsEmDeficit, piorKit, itensDisputados, faltaDesabrigados } = projecao
 
     const semCrise = criseAtualizadaEm === null
-    const comMetrica = kits.filter((k) => k.ativo && k.baseDemanda !== null)
+    const comMetrica = comDemanda(kits)
+    // Sem demanda conhecida, "0 em falta" em verde afirmaria o que não se sabe.
+    const semDemanda = semCrise || comMetrica.length === 0
 
     return (
         <div className="flex flex-col gap-6">
@@ -47,39 +48,63 @@ export function PainelCrise({ projecao, podeEditarCrise }: { projecao: Projecao;
                 </Alert>
             )}
 
-            {kitsEmDeficit > 0 && (
-                <Alert tom="danger" titulo="Déficit de atendimento">
-                    {kitsEmDeficit === 1
-                        ? '1 kit está com capacidade abaixo da demanda projetada.'
-                        : `${kitsEmDeficit} kits estão com capacidade abaixo da demanda projetada.`}
+            {faltaDesabrigados && (
+                <Alert
+                    tom="warning"
+                    titulo="Falta o número de pessoas desabrigadas"
+                    acao={
+                        podeEditarCrise ? (
+                            <Link
+                                href="/crise"
+                                className="inline-flex h-11 items-center rounded-lg border border-border px-4 text-base font-medium text-foreground hover:bg-surface-muted"
+                            >
+                                Informar agora
+                            </Link>
+                        ) : undefined
+                    }
+                >
+                    Os kits por pessoa desabrigada estão usando o total de pessoas afetadas, o que aumenta a demanda.
                 </Alert>
             )}
 
-            {/* Os dois grandes indicadores exigidos pelo BR-INT-02. */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Sem total entre kits: a sobra de um tipo não cobre a falta de outro. */}
+            <div className="grid gap-4 sm:grid-cols-2">
                 <StatCard
-                    label="Kits necessários"
-                    valor={totalNecessarios}
-                    unidade="kits"
-                    apoio="Demanda projetada a partir dos números da crise"
+                    label="Tipos de kit em falta"
+                    valor={semDemanda ? '—' : kitsEmDeficit}
+                    unidade={semDemanda ? undefined : `de ${comMetrica.length}`}
+                    tom={semDemanda ? 'neutral' : kitsEmDeficit > 0 ? 'danger' : 'success'}
+                    apoio={
+                        semDemanda
+                            ? 'Demanda ainda não informada'
+                            : 'Kits cuja capacidade não cobre a demanda projetada'
+                    }
                     icone={<Boxes aria-hidden className="size-6" />}
                 />
                 <StatCard
-                    label="Kits possíveis"
-                    valor={totalPossiveis}
-                    unidade="kits"
-                    tom={kitsEmDeficit > 0 ? 'danger' : 'success'}
-                    apoio="Capacidade de montagem com o saldo atual"
-                    icone={<PackageCheck aria-hidden className="size-6" />}
+                    label="Situação mais crítica"
+                    valor={piorKit?.nome ?? (semDemanda ? '—' : 'Nenhuma')}
+                    tom={piorKit ? 'danger' : 'neutral'}
+                    apoio={
+                        piorKit
+                            ? `Dá para montar ${piorKit.possiveis} de ${piorKit.necessarios} necessários${piorKit.gargalo ? `. Limitado por ${piorKit.gargalo}` : ''}`
+                            : semDemanda
+                              ? 'Demanda ainda não informada'
+                              : 'Nenhum kit em falta com os números atuais'
+                    }
+                    icone={<TriangleAlert aria-hidden className="size-6" />}
                 >
-                    {percentualGeral !== null && (
+                    {piorKit && piorKit.percentualAtendido !== null && (
                         <Progress
                             label="Cobertura da demanda"
-                            value={percentualGeral}
-                            tom={corDaCobertura(percentualGeral)}
+                            value={piorKit.percentualAtendido}
+                            tom={corDaCobertura(piorKit.percentualAtendido)}
                         />
                     )}
                 </StatCard>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
                 <StatCard
                     label="Famílias afetadas"
                     valor={crise.totalFamiliasAfetadas}
@@ -90,12 +115,29 @@ export function PainelCrise({ projecao, podeEditarCrise }: { projecao: Projecao;
                     label="Pessoas afetadas"
                     valor={crise.totalPessoasAfetadas}
                     apoio={criseAtualizadaEm ? `Atualizado em ${formatarDataHora(criseAtualizadaEm)}` : 'Não informado'}
-                    icone={<TriangleAlert aria-hidden className="size-6" />}
+                    icone={<Users aria-hidden className="size-6" />}
+                />
+                <StatCard
+                    label="Pessoas desabrigadas"
+                    valor={crise.totalPessoasDesabrigadas ?? '—'}
+                    apoio={
+                        crise.totalPessoasDesabrigadas !== null && criseAtualizadaEm
+                            ? `Atualizado em ${formatarDataHora(criseAtualizadaEm)}`
+                            : 'Não informado'
+                    }
+                    icone={<House aria-hidden className="size-6" />}
                 />
             </div>
 
             <section className="flex flex-col gap-3">
                 <h2 className="text-2xl font-semibold tracking-tight text-foreground">Projeção por kit</h2>
+
+                {itensDisputados.length > 0 && (
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                        A capacidade de cada kit considera o estoque inteiro. Kits diferentes disputam o mesmo saldo de:{' '}
+                        <span className="text-foreground">{itensDisputados.join(', ')}</span>.
+                    </p>
+                )}
 
                 {kits.length === 0 ? (
                     <Alert tom="info" titulo="Nenhum kit cadastrado">
@@ -170,7 +212,7 @@ export function PainelCrise({ projecao, podeEditarCrise }: { projecao: Projecao;
 
                 {comMetrica.length === 0 && kits.length > 0 && (
                     <Alert tom="warning" titulo="Nenhum kit tem métrica de demanda configurada">
-                        Sem métrica, o kit não entra no total de &quot;Kits necessários&quot;.{' '}
+                        Sem métrica, o painel não sabe quantos kits são necessários.{' '}
                         {podeEditarCrise ? (
                             <>
                                 Configure em{' '}

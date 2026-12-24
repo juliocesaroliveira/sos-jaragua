@@ -48,7 +48,8 @@ feito **e verificado**, preencha "Feito em" e remova o item correspondente do
 - **Ação:**
     1. Aplicar as migrations no banco de produção: `npx drizzle-kit migrate`, com
        `DATABASE_URL_UNPOOLED` de produção no ambiente. Inclui a `0005`, do estoque mínimo
-       por item.
+       por item, e a `0013`, das pessoas desabrigadas, que precisa estar no banco **antes** do
+       deploy: sem a coluna, o painel e `/crise` falham.
     2. Rodar o seed com `ADMIN_EMAIL`, `ADMIN_PASSWORD` (real, forte, fora de qualquer
        arquivo versionado) e `NODE_ENV=production`, **sem** `SEED_TESTE_PASSWORD`:
        `NODE_ENV=production npx tsx db/seed.ts`. O `npm run db:seed` lê o `.env.local`,

@@ -19,6 +19,8 @@ export type LinhaEvolucaoCrise = {
     atualizadoEm: Date
     totalFamiliasAfetadas: number
     totalPessoasAfetadas: number
+    /** `null` = não informado naquela atualização. */
+    totalPessoasDesabrigadas: number | null
     /** Valores da atualização imediatamente anterior — inclusive de antes do período. */
     familiasAnterior: number | null
     pessoasAnterior: number | null
@@ -39,6 +41,7 @@ function comAnterior() {
             atualizadoEm: criseVariaveis.atualizadoEm,
             totalFamiliasAfetadas: criseVariaveis.totalFamiliasAfetadas,
             totalPessoasAfetadas: criseVariaveis.totalPessoasAfetadas,
+            totalPessoasDesabrigadas: criseVariaveis.totalPessoasDesabrigadas,
             atualizadoPorId: criseVariaveis.atualizadoPor,
             familiasAnterior: sql<number | null>`lag(${criseVariaveis.totalFamiliasAfetadas}) over (${ordem})`.as(
                 'familias_anterior'
