@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Role } from '@/src/shared/auth/roles'
 import type { AutenticacaoService } from '../ports/autenticacao-service'
-import type { UsuarioRepository } from '../ports/usuario-repository'
+import type { TransacaoUsuarios, UsuarioRepository } from '../ports/usuario-repository'
 import { EditarUsuarioUseCase } from './editar-usuario'
 
 /**
@@ -19,7 +19,11 @@ vi.mock('@/src/modules/auditoria', () => ({
     withAudit: <T>(_opcoes: unknown, fn: () => Promise<T>) => fn()
 }))
 
-function repositorioComConta(roleAtual: Role | null, temSenhaPropria = true) {
+function repositorioComConta(
+    roleAtual: Role | null,
+    temSenhaPropria = true,
+    administradores: string[] = ['user-1', 'outro-admin']
+) {
     const buscarRole = vi.fn<UsuarioRepository['buscarRole']>(async () => roleAtual)
     const atualizarNomeERole = vi.fn<UsuarioRepository['atualizarNomeERole']>(async () => undefined)
     const possuiSenhaPropria = vi.fn<UsuarioRepository['possuiSenhaPropria']>(async () => temSenhaPropria)
@@ -28,6 +32,9 @@ function repositorioComConta(roleAtual: Role | null, temSenhaPropria = true) {
         atualizarNomeERole,
         atualizarRole: vi.fn(),
         buscarRole,
+        buscarSituacao: vi.fn(),
+        definirAtivo: vi.fn(),
+        travarAdministradoresAtivos: vi.fn(async () => administradores),
         possuiSenhaPropria,
         definirDataNascimentoSeAusente: vi.fn(),
         buscarDataNascimento: vi.fn(),
@@ -43,10 +50,63 @@ function servicoDeAutenticacao(aoEncerrarSessoes?: () => Promise<void>) {
     return { autenticacao, definirSenha, encerrarSessoes }
 }
 
+function transacaoSobre(usuarios: UsuarioRepository): TransacaoUsuarios {
+    return { executar: (fn) => fn(usuarios) }
+}
+
 describe('EditarUsuarioUseCase', () => {
+    describe('último administrador', () => {
+        it('recusa rebaixar o único administrador ativo, sem tocar na senha nem no papel', async () => {
+            const { usuarios, atualizarNomeERole } = repositorioComConta('administrador', true, ['user-1'])
+            const { autenticacao, definirSenha, encerrarSessoes } = servicoDeAutenticacao()
+            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao, transacaoSobre(usuarios))
+
+            const resultado = await useCase.executar({
+                id: 'user-1',
+                nome: 'Nome',
+                role: 'coordenador',
+                novaSenha: 'senha-nova-123'
+            })
+
+            expect(resultado.ok).toBe(false)
+            if (resultado.ok) return
+            expect(resultado.erro.codigo).toBe('ultimo_administrador')
+            expect(definirSenha).not.toHaveBeenCalled()
+            expect(encerrarSessoes).not.toHaveBeenCalled()
+            expect(atualizarNomeERole).not.toHaveBeenCalled()
+        })
+
+        it('permite rebaixar quando há outro administrador ativo', async () => {
+            const { usuarios, atualizarNomeERole } = repositorioComConta('administrador')
+            const useCase = new EditarUsuarioUseCase(
+                usuarios,
+                servicoDeAutenticacao().autenticacao,
+                transacaoSobre(usuarios)
+            )
+
+            expect((await useCase.executar({ id: 'user-1', nome: 'Nome', role: 'usuario' })).ok).toBe(true)
+            expect(atualizarNomeERole).toHaveBeenCalled()
+        })
+
+        it('permite ao único administrador mudar o próprio nome', async () => {
+            const { usuarios } = repositorioComConta('administrador', true, ['user-1'])
+            const useCase = new EditarUsuarioUseCase(
+                usuarios,
+                servicoDeAutenticacao().autenticacao,
+                transacaoSobre(usuarios)
+            )
+
+            expect((await useCase.executar({ id: 'user-1', nome: 'Outro', role: 'administrador' })).ok).toBe(true)
+        })
+    })
+
     it('atualiza nome e papel de uma conta existente', async () => {
         const { usuarios, atualizarNomeERole } = repositorioComConta('voluntario')
-        const useCase = new EditarUsuarioUseCase(usuarios, servicoDeAutenticacao().autenticacao)
+        const useCase = new EditarUsuarioUseCase(
+            usuarios,
+            servicoDeAutenticacao().autenticacao,
+            transacaoSobre(usuarios)
+        )
 
         const resultado = await useCase.executar({ id: 'user-1', nome: 'Novo Nome', role: 'coordenador' })
 
@@ -58,7 +118,11 @@ describe('EditarUsuarioUseCase', () => {
 
     it('devolve erro quando a conta não existe', async () => {
         const { usuarios, atualizarNomeERole } = repositorioComConta(null)
-        const useCase = new EditarUsuarioUseCase(usuarios, servicoDeAutenticacao().autenticacao)
+        const useCase = new EditarUsuarioUseCase(
+            usuarios,
+            servicoDeAutenticacao().autenticacao,
+            transacaoSobre(usuarios)
+        )
 
         const resultado = await useCase.executar({ id: 'user-inexistente', nome: 'Nome', role: 'usuario' })
 
@@ -70,7 +134,11 @@ describe('EditarUsuarioUseCase', () => {
 
     it('não restringe qual papel pode ser atribuído (Assumptions da spec, Q2)', async () => {
         const { usuarios, atualizarNomeERole } = repositorioComConta('usuario')
-        const useCase = new EditarUsuarioUseCase(usuarios, servicoDeAutenticacao().autenticacao)
+        const useCase = new EditarUsuarioUseCase(
+            usuarios,
+            servicoDeAutenticacao().autenticacao,
+            transacaoSobre(usuarios)
+        )
 
         // Inclusive concedendo `administrador`, e inclusive à própria conta de
         // quem edita (o caso de uso não sabe nem precisa saber quem é o ator).
@@ -84,7 +152,7 @@ describe('EditarUsuarioUseCase', () => {
         it('sem novaSenha, não consulta nem toca a senha', async () => {
             const { usuarios, possuiSenhaPropria, atualizarNomeERole } = repositorioComConta('usuario')
             const { autenticacao, definirSenha, encerrarSessoes } = servicoDeAutenticacao()
-            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao)
+            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao, transacaoSobre(usuarios))
 
             const resultado = await useCase.executar({ id: 'user-1', nome: 'Nome', role: 'coordenador' })
 
@@ -98,7 +166,7 @@ describe('EditarUsuarioUseCase', () => {
         it('recusa por inteiro quando a conta não tem senha própria — nem o papel muda', async () => {
             const { usuarios, atualizarNomeERole } = repositorioComConta('usuario', false)
             const { autenticacao, definirSenha } = servicoDeAutenticacao()
-            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao)
+            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao, transacaoSobre(usuarios))
 
             const resultado = await useCase.executar({
                 id: 'user-social',
@@ -120,7 +188,7 @@ describe('EditarUsuarioUseCase', () => {
         it('define a senha antes do papel e encerra as sessões da conta', async () => {
             const { usuarios, atualizarNomeERole } = repositorioComConta('usuario')
             const { autenticacao, definirSenha, encerrarSessoes } = servicoDeAutenticacao()
-            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao)
+            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao, transacaoSobre(usuarios))
 
             const resultado = await useCase.executar({
                 id: 'user-1',
@@ -144,7 +212,7 @@ describe('EditarUsuarioUseCase', () => {
             const { autenticacao } = servicoDeAutenticacao(async () => {
                 throw new Error('storage indisponível')
             })
-            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao)
+            const useCase = new EditarUsuarioUseCase(usuarios, autenticacao, transacaoSobre(usuarios))
 
             const resultado = await useCase.executar({
                 id: 'user-1',

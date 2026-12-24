@@ -20,7 +20,10 @@ export type EmailParaEnviar = {
     assunto: string
     titulo: string
     mensagem: string
-    evento: EventoNotificacao
+    /** Ausente em e-mail de conta (redefinição de senha), que não é notificação. */
+    evento?: EventoNotificacao
+    /** Botão com link. O endereço também vai por extenso na versão em texto. */
+    acao?: { rotulo: string; url: string }
 }
 
 export type ResultadoEnvioEmail =
@@ -51,6 +54,14 @@ function obterCliente(): Resend | null {
     if (!chave) return null
     clienteResend ??= new Resend(chave)
     return clienteResend
+}
+
+/**
+ * `true` quando dá para prometer um e-mail a **qualquer** pessoa. Exige também o
+ * remetente: sem `RESEND_FROM`, o Resend só entrega ao dono da própria conta.
+ */
+export function emailDisponivel(): boolean {
+    return Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM)
 }
 
 function remetente(): string {
@@ -86,7 +97,9 @@ export async function enviarEmails(emails: EmailParaEnviar[]): Promise<Map<strin
                     to: [email.destinatario.email],
                     subject: email.assunto,
                     html: montarHtml(email),
-                    text: `${email.titulo}\n\n${email.mensagem}`
+                    text: [email.titulo, email.mensagem, email.acao && `${email.acao.rotulo}: ${email.acao.url}`]
+                        .filter(Boolean)
+                        .join('\n\n')
                 }))
             )
 
@@ -115,8 +128,14 @@ export async function enviarEmails(emails: EmailParaEnviar[]): Promise<Map<strin
  * HTML mínimo e sem dependência externa: clientes de e-mail ignoram boa parte
  * do CSS moderno, e o conteúdo precisa continuar legível em texto puro.
  */
-function montarHtml({ titulo, mensagem, destinatario }: EmailParaEnviar): string {
+function montarHtml({ titulo, mensagem, destinatario, acao }: EmailParaEnviar): string {
     const saudacao = destinatario.nome ? `Olá, ${escapar(destinatario.nome)}.` : 'Olá.'
+
+    const botao = acao
+        ? `
+      <p style="margin:24px 0 0"><a href="${escapar(acao.url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0f172a;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${escapar(acao.rotulo)}</a></p>
+      <p style="margin:16px 0 0;font-size:12px;color:#64748b;word-break:break-all">Se o botão não funcionar, copie este endereço: ${escapar(acao.url)}</p>`
+        : ''
 
     return `<!doctype html>
 <html lang="pt-BR">
@@ -125,7 +144,7 @@ function montarHtml({ titulo, mensagem, destinatario }: EmailParaEnviar): string
       <p style="margin:0 0 16px;font-size:14px;color:#64748b">SOS Jaraguá — Defesa Civil de Jaraguá do Sul</p>
       <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3">${escapar(titulo)}</h1>
       <p style="margin:0 0 8px;font-size:16px">${saudacao}</p>
-      <p style="margin:0;font-size:16px;line-height:1.5">${escapar(mensagem)}</p>
+      <p style="margin:0;font-size:16px;line-height:1.5">${escapar(mensagem)}</p>${botao}
     </div>
     <p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#64748b">
       Esta é uma mensagem automática. Não responda a este e-mail.

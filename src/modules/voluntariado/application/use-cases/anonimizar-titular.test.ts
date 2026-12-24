@@ -19,7 +19,7 @@ const IMPACTO: ImpactoExclusao = {
     jaAnonimizado: false
 }
 
-function montar(impacto: Partial<ImpactoExclusao> = {}) {
+function montar(impacto: Partial<ImpactoExclusao> = {}, administradores = ['admin-1']) {
     const anonimizarPerfil = vi.fn().mockResolvedValue({ perfilId: 'p-1' })
     const anonimizarConta = vi.fn().mockResolvedValue(undefined)
     const leitura = {
@@ -29,7 +29,10 @@ function montar(impacto: Partial<ImpactoExclusao> = {}) {
         executar: (fn) =>
             fn({
                 voluntarios: { anonimizarPerfil } as unknown as never,
-                usuarios: { anonimizarConta } as unknown as never
+                usuarios: {
+                    anonimizarConta,
+                    travarAdministradoresAtivos: async () => administradores
+                } as unknown as never
             })
     }
     return { caso: new AnonimizarTitularUseCase(uow, leitura), anonimizarPerfil, anonimizarConta }
@@ -64,6 +67,16 @@ describe('anonimização (FR-022, FR-023)', () => {
         const { caso, anonimizarConta } = montar({ temPerfilVoluntario: false })
         expect(await caso.executar(TITULAR)).toEqual({ ok: true, jaAnonimizado: false })
         expect(anonimizarConta).toHaveBeenCalledWith('u-1')
+    })
+})
+
+describe('último administrador', () => {
+    it('adia a eliminação sem alterar nem auditar nada', async () => {
+        const { caso, anonimizarPerfil, anonimizarConta } = montar({}, ['u-1'])
+        expect(await caso.executar(TITULAR)).toEqual({ ok: false, erro: 'ultimo_administrador' })
+        expect(anonimizarPerfil).not.toHaveBeenCalled()
+        expect(anonimizarConta).not.toHaveBeenCalled()
+        expect(auditorias).toHaveLength(0)
     })
 })
 

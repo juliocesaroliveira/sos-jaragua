@@ -3,7 +3,7 @@ import { db, type Transacao } from '@/src/shared/db/postgres'
 import { contemTexto } from '@/src/shared/db/postgres/busca'
 import { account, session, user } from '@/db/schema/identidade'
 import type { Role } from '@/src/shared/auth/roles'
-import type { LinhaUsuario, UsuarioRepository } from '../../application/ports/usuario-repository'
+import type { LinhaUsuario, TransacaoUsuarios, UsuarioRepository } from '../../application/ports/usuario-repository'
 import { cifrar, decifrar, ehEnvelope } from '@/src/shared/cripto'
 import { REGISTROS_SISTEMA } from '@/src/shared/kernel/registros-sistema'
 import {
@@ -53,6 +53,9 @@ const POSSUI_SENHA_PROPRIA = sql<boolean>`exists (
       and "account"."password" is not null
 )`
 
+/** Reconhece a conta pelo e-mail neutro que `anonimizarConta` grava. */
+const FOI_ANONIMIZADA = sql<boolean>`${user.email} = 'anonimizado+' || ${user.id} || '@invalido.local'`
+
 export function criarUsuarioRepository(executor: Executor = db): UsuarioRepository {
     return {
         async listar({ page, pageSize, busca }) {
@@ -68,7 +71,9 @@ export function criarUsuarioRepository(executor: Executor = db): UsuarioReposito
                         email: user.email,
                         role: user.role,
                         criadoEm: user.createdAt,
-                        podeTrocarSenha: POSSUI_SENHA_PROPRIA
+                        podeTrocarSenha: POSSUI_SENHA_PROPRIA,
+                        ativo: user.ativo,
+                        anonimizada: FOI_ANONIMIZADA
                     })
                     .from(user)
                     .where(where)
@@ -107,6 +112,37 @@ export function criarUsuarioRepository(executor: Executor = db): UsuarioReposito
         async buscarRole(userId) {
             const [linha] = await executor.select({ role: user.role }).from(user).where(eq(user.id, userId)).limit(1)
             return (linha?.role as Role) ?? null
+        },
+
+        async buscarSituacao(userId) {
+            const [linha] = await executor
+                .select({
+                    nome: user.name,
+                    email: user.email,
+                    role: user.role,
+                    ativo: user.ativo,
+                    anonimizada: FOI_ANONIMIZADA
+                })
+                .from(user)
+                .where(and(eq(user.id, userId), naoEhUsuarioRemovido))
+                .limit(1)
+            return linha ?? null
+        },
+
+        async definirAtivo(userId, ativo) {
+            await executor.update(user).set({ ativo }).where(eq(user.id, userId))
+        },
+
+        async travarAdministradoresAtivos() {
+            // Ordem fixa: duas transações travam as linhas na mesma sequência e
+            // uma espera a outra, em vez de se bloquearem mutuamente.
+            const linhas = await executor
+                .select({ id: user.id })
+                .from(user)
+                .where(and(eq(user.role, 'administrador'), eq(user.ativo, true)))
+                .orderBy(user.id)
+                .for('update')
+            return linhas.map((l) => l.id)
         },
 
         async definirDataNascimentoSeAusente(userId, data) {
@@ -210,4 +246,8 @@ export function criarUsuarioRepository(executor: Executor = db): UsuarioReposito
             return ehEnvelope(armazenado) ? decifrar(armazenado) : armazenado
         }
     }
+}
+
+export const transacaoUsuarios: TransacaoUsuarios = {
+    executar: (fn) => db.transaction((tx) => fn(criarUsuarioRepository(tx)))
 }

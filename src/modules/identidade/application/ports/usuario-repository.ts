@@ -25,7 +25,14 @@ export type LinhaUsuario = {
      * pode trocar senha exista em um lugar só.
      */
     podeTrocarSenha: boolean
+    /** `false` = acesso desativado: a conta não entra e as sessões foram encerradas. */
+    ativo: boolean
+    /** Dados eliminados a pedido do titular: a conta não pode ser reativada. */
+    anonimizada: boolean
 }
+
+/** O que as regras de acesso precisam saber de uma conta. */
+export type SituacaoConta = Pick<LinhaUsuario, 'nome' | 'email' | 'role' | 'ativo' | 'anonimizada'>
 
 export type FiltrosUsuarios = {
     page: number
@@ -54,6 +61,21 @@ export interface UsuarioRepository {
     atualizarRole(userId: string, role: Role): Promise<void>
 
     buscarRole(userId: string): Promise<Role | null>
+
+    /** `null` quando a conta não existe ou é o registro de sistema "Usuário removido". */
+    buscarSituacao(userId: string): Promise<SituacaoConta | null>
+
+    /** Libera ou bloqueia o acesso. Não encerra sessões: isso é do `AutenticacaoService`. */
+    definirAtivo(userId: string, ativo: boolean): Promise<void>
+
+    /**
+     * Ids dos administradores ativos, com as linhas **travadas** até o fim da
+     * transação (`FOR UPDATE`). Sem a trava, dois administradores que se
+     * desativassem ao mesmo tempo passariam os dois pela contagem.
+     *
+     * Só faz sentido dentro de `TransacaoUsuarios` ou `UnidadeDeTrabalho`.
+     */
+    travarAdministradoresAtivos(): Promise<string[]>
 
     /**
      * Grava a data de nascimento **apenas se a conta ainda não tiver uma**
@@ -94,4 +116,9 @@ export interface UsuarioRepository {
      * independente da mesma pessoa não pode ficar bloqueado.
      */
     anonimizarConta(userId: string): Promise<void>
+}
+
+/** Transação sobre as contas: a checagem e a escrita valem juntas ou não valem. */
+export interface TransacaoUsuarios {
+    executar<T>(fn: (usuarios: UsuarioRepository) => Promise<T>): Promise<T>
 }

@@ -32,7 +32,7 @@ type Props = {
  * `REGRAS_DE_ROTA['/admin']` (defesa em profundidade, contracts/gestao-usuarios.md A-01).
  */
 export default async function AdminPage({ searchParams }: Props) {
-    await exigirAcessoA('/admin')
+    const ator = await exigirAcessoA('/admin')
 
     return (
         <div className="flex flex-col gap-6">
@@ -44,7 +44,7 @@ export default async function AdminPage({ searchParams }: Props) {
             </header>
 
             <Suspense fallback={<SkeletonLista linhas={6} />}>
-                <Conteudo searchParams={searchParams} />
+                <Conteudo searchParams={searchParams} usuarioAtualId={ator.userId} />
             </Suspense>
         </div>
     )
@@ -56,7 +56,7 @@ export default async function AdminPage({ searchParams }: Props) {
  * URL** — fixá-los numa constante faria `?pageSize=5` hidratar uma chave que o
  * `useQuery` não procura, disparando um POST redundante no primeiro render.
  */
-async function Conteudo({ searchParams }: Props) {
+async function Conteudo({ searchParams, usuarioAtualId }: Props & { usuarioAtualId: string }) {
     const parametros = await searchParams
     const busca = termoDeBusca(parametros.q)
     const params = { ...normalizarPaginacao(parametros), busca }
@@ -64,7 +64,7 @@ async function Conteudo({ searchParams }: Props) {
 
     return (
         <HydrationBoundary state={estadoHidratado([{ chave: chaveUsuarios(params), dados: pagina }])}>
-            <TabelaUsuarios busca={busca} />
+            <TabelaUsuarios busca={busca} usuarioAtualId={usuarioAtualId} />
         </HydrationBoundary>
     )
 }

@@ -26,11 +26,7 @@ export type ExcluirMeusDadosProps = {
     jaAnonimizado: boolean
 }
 
-export function ExcluirMeusDados({
-    turnosFuturosConfirmados,
-    turnosPassados,
-    jaAnonimizado
-}: ExcluirMeusDadosProps) {
+export function ExcluirMeusDados({ turnosFuturosConfirmados, turnosPassados, jaAnonimizado }: ExcluirMeusDadosProps) {
     const [aberto, setAberto] = useState(false)
     const [erro, setErro] = useState<string | null>(null)
     const [enviando, iniciar] = useTransition()
@@ -63,9 +59,8 @@ export function ExcluirMeusDados({
             <h2 className="text-xl font-semibold text-foreground">Excluir meus dados</h2>
 
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                Você pode pedir a eliminação de todos os seus dados pessoais. Seu histórico de participação em
-                turnos é preservado sem identificar você, porque é o registro operacional da resposta a
-                desastres.
+                Você pode pedir a eliminação de todos os seus dados pessoais. Seu histórico de participação em turnos é
+                preservado sem identificar você, porque é o registro operacional da resposta a desastres.
             </p>
 
             <div>
@@ -73,12 +68,6 @@ export function ExcluirMeusDados({
                     Excluir meus dados
                 </Button>
             </div>
-
-            {erro && (
-                <Alert tom="danger" titulo="Não foi possível concluir">
-                    {erro}
-                </Alert>
-            )}
 
             <Dialog
                 open={aberto}
@@ -96,6 +85,12 @@ export function ExcluirMeusDados({
                 }
             >
                 <div className="flex flex-col gap-3 text-sm">
+                    {erro && (
+                        <Alert tom="danger" titulo="Não foi possível concluir">
+                            {erro}
+                        </Alert>
+                    )}
+
                     <p className="inline-flex items-start gap-2 font-semibold text-danger-700 dark:text-danger-400">
                         <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                         <span>Esta ação é irreversível. Não há como desfazer.</span>

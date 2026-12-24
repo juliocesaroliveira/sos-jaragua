@@ -37,7 +37,7 @@ type DadosSessao = {
 export async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl
 
-    // Rota pública (só `/login`): nada a checar, mesmo sem sessão.
+    // Rota pública (login e recuperação de senha): nada a checar, mesmo sem sessão.
     if (ehRotaPublica(pathname)) return NextResponse.next()
 
     // Deny-by-default: toda outra rota exige sessão válida (FR-001/FR-002).
@@ -162,9 +162,9 @@ async function registrarAtividade(token: string, cabecalhos: Headers): Promise<s
 export const config = {
     matcher: [
         // Tudo, exceto o handler do better-auth, a leitura periódica do sino, os webhooks,
-        // assets estáticos e arquivos de metadata (DESIGN.md §6.2, item 4). A
-        // única rota de navegação isenta de sessão é `/login` (`ehRotaPublica`,
-        // checado no corpo).
+        // assets estáticos e arquivos de metadata (DESIGN.md §6.2, item 4). As
+        // telas de login e de recuperação de senha passam por aqui e são
+        // liberadas no corpo (`ehRotaPublica`).
         //
         // `api/notificacoes` é isenta por duas razões (012-notificacoes-tempo-real):
         // o proxy **redireciona** quem não tem sessão, e um `fetch` seguiria o
