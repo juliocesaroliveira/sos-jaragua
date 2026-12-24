@@ -122,3 +122,25 @@ export const AREA_PADRAO = '/'
 export function destinoDeRetorno(temSessao: boolean): string {
     return temSessao ? AREA_PADRAO : ROTA_PUBLICA
 }
+
+/**
+ * Destino após o login a partir de `?redirecionar=`, que qualquer pessoa pode
+ * escrever num link. Só caminho interno é honrado; o resto cai na home. Sem
+ * isto, um link para o nosso `/login` entregaria quem acabou de entrar a outro
+ * site.
+ *
+ * A checagem é sobre a URL **já resolvida**: o navegador trata `/\` como `//`
+ * e ignora tab e quebra de linha, então comparar só o texto deixaria brecha.
+ */
+export function destinoPosLogin(redirecionar: string | null): string {
+    if (!redirecionar?.startsWith('/')) return AREA_PADRAO
+    const base = 'http://interno.invalid'
+    try {
+        const url = new URL(redirecionar, base)
+        // `/.//site` resolve na mesma origem, mas vira o caminho `//site`.
+        if (url.origin !== base || url.pathname.startsWith('//')) return AREA_PADRAO
+        return url.pathname + url.search + url.hash
+    } catch {
+        return AREA_PADRAO
+    }
+}

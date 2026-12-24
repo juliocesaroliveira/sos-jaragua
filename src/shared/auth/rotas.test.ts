@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { AREA_PADRAO, ROTA_PUBLICA, destinoDeRetorno, ehRotaPublica, podeAcessar, rolesExigidas } from './rotas'
+import {
+    AREA_PADRAO,
+    ROTA_PUBLICA,
+    destinoDeRetorno,
+    destinoPosLogin,
+    ehRotaPublica,
+    podeAcessar,
+    rolesExigidas
+} from './rotas'
 import { ROLES } from './roles'
 
 /** Classificação de rota — modelo deny-by-default (specs/001-unified-login-flow/contracts/routing-gate.md). */
@@ -189,5 +197,29 @@ describe('destinoDeRetorno — botão da página de endereço não encontrado', 
     it('reaproveita as constantes já estabelecidas, não literais soltos', () => {
         expect(destinoDeRetorno(true)).toBe(AREA_PADRAO)
         expect(destinoDeRetorno(false)).toBe(ROTA_PUBLICA)
+    })
+})
+
+describe('destinoPosLogin', () => {
+    it.each(['/', '/estoque', '/relatorios/inventario?categoria=agua&page=2', '/atividades/123#turnos'])(
+        'honra o caminho interno %s',
+        (caminho) => {
+            expect(destinoPosLogin(caminho)).toBe(caminho)
+        }
+    )
+
+    it.each([
+        null,
+        '',
+        'estoque',
+        'https://exemplo.com',
+        '//exemplo.com',
+        '/\\exemplo.com',
+        '/\t/exemplo.com',
+        '/.//exemplo.com',
+        '/x/..//exemplo.com',
+        'javascript:alert(1)'
+    ])('cai na home para %j', (valor) => {
+        expect(destinoPosLogin(valor)).toBe(AREA_PADRAO)
     })
 })

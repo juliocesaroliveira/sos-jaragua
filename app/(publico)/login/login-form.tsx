@@ -7,7 +7,7 @@ import { z } from '@/src/shared/validacao/zod-ptbr'
 import { email, senha, useFormulario } from '@/src/shared/formulario'
 import { signIn } from '@/src/shared/auth/client'
 import type { ProvedorSocial } from '@/src/shared/auth/provedores-sociais'
-import { AREA_PADRAO } from '@/src/shared/auth/rotas'
+import { destinoPosLogin } from '@/src/shared/auth/rotas'
 import { Alert } from '@/src/shared/ui/alert/alert'
 import { Button } from '@/src/shared/ui/button/button'
 import { cn } from '@/src/shared/ui/cn'
@@ -74,7 +74,7 @@ export function LoginForm({ provedores }: { provedores: ProvedorSocial[] }) {
     // formulário roda no cliente antes de a sessão existir, então não teria como
     // escolher um destino por papel — fixar `/dashboard` aqui mandava `usuario`
     // e `voluntario` direto para `/sem-permissao`.
-    const destino = params.get('redirecionar') ?? AREA_PADRAO
+    const destino = destinoPosLogin(params.get('redirecionar'))
     const expirouPorInatividade = params.get('motivo') === 'expirado'
 
     // Recusa do callback OAuth: chega como `?error=<código>` porque passamos
